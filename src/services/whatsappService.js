@@ -1,4 +1,4 @@
-// services/whatsappService.js
+
 import supabase from "../lib/supabaseClient";
 import parseMxPhone from "../utils/parserMxPhone";
 
@@ -6,7 +6,8 @@ const FUNCTION_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-wha
 
 export async function sendWhatsAppInvite({
   guest,
-  eventId
+  eventId,
+  templateName
 }) {
   if (!guest.phone) {
     throw new Error("NO_PHONE");
@@ -17,16 +18,22 @@ export async function sendWhatsAppInvite({
   if (!session) {
     throw new Error("NO_SESSION");
   }
-  console.log(guest)
-  const inviteUrl = `https://app.witinvitaciones.com/${eventId}/${guest.id}/${guest.access_token}`;
+
+  const inviteUrl = `${eventId}/${guest.id}/${guest.access_token}`;
   const phoneFormatted = parseMxPhone(guest.phone);
 
-  const payload = {
-        phone: phoneFormatted,
-        templateName: "ali_wit", //wit_invite_mx ali_wit
-        params: [guest.name, inviteUrl],
-    };
+  if (!phoneFormatted) {
+    throw new Error("INVALID_PHONE");
+  }
 
+  const payload = {
+    phone: phoneFormatted,
+    templateName: templateName,
+    params: [
+      guest.name,
+      inviteUrl
+    ],
+  };
   const response = await fetch(FUNCTION_URL, {
     method: "POST",
     headers: {
@@ -35,7 +42,6 @@ export async function sendWhatsAppInvite({
     },
     body: JSON.stringify(payload),
   });
-
   const data = await response.json();
 
   if (!response.ok) {

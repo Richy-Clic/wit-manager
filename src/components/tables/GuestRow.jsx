@@ -1,11 +1,14 @@
-
-import React, { useState } from "react";
-import { TableRow, TableCell, Checkbox } from "@mui/material";
-import { toast } from "sonner";
+import React from "react";
 import PropTypes from "prop-types";
 
+import {
+  Checkbox,
+  TableCell,
+  TableRow,
+  CircularProgress,
+} from "@mui/material";
+
 import { getStringAttendance } from "../../utils/guestUtils.js";
-import { sendWhatsAppInvite } from "../../services/whatsappService.js";
 import { getGuestActions } from "../../constants/guestActions.jsx";
 
 import RowActions from "../RowActions.jsx";
@@ -13,62 +16,33 @@ import ChipState from "../ChipState.jsx";
 
 const GuestRow = ({
   g,
-  event_id,
   isSelected,
   handleSelectRow,
+  onSend,
+  sending,
 }) => {
-  const [sending, setSending] = useState(false);
-
   const attendance = getStringAttendance(g);
-
-  const handleSend = async () => {
-    if (sending) return;
-
-    try {
-      setSending(true);
-
-      await sendWhatsAppInvite({
-        guest: g,
-        eventId: event_id,
-      });
-
-      toast.success("Mensaje enviado");
-    } catch (error) {
-      if (error.message === "NO_PHONE") {
-        toast.error("Este invitado no tiene teléfono");
-      } else if (error.message === "NO_SESSION") {
-        toast.error("Sesión expirada");
-      } else {
-        toast.error("Error al enviar mensaje");
-      }
-    } finally {
-      setSending(false);
-    }
-  };
 
   const actions = getGuestActions({
     guest: g,
-    eventId: event_id,
+    eventId: g.event_id,
     sending,
-    handleSend,
+    handleSend: () => onSend(g),
     openAlertConfirm: () => {},
   }).filter(
     (action) =>
       !action.danger &&
-      !String(action.label || "").toLowerCase().includes("eliminar")
+      !String(action.label || "")
+        .toLowerCase()
+        .includes("eliminar")
   );
 
   return (
-    <TableRow
-      hover
-      selected={isSelected(g.id)}
-      onClick={() => handleSelectRow(g.id)}
-      sx={{ cursor: "pointer" }}
-    >
+    <TableRow hover>
       <TableCell padding="checkbox">
         <Checkbox
-          checked={isSelected(g.id)}
-          onClick={(event) => event.stopPropagation()}
+          size="small"
+          checked={isSelected()}
           onChange={() => handleSelectRow(g.id)}
         />
       </TableCell>
@@ -78,14 +52,19 @@ const GuestRow = ({
       </TableCell>
 
       <TableCell>
+        {g.phone || "—"}
+      </TableCell>
+
+      <TableCell>
         <ChipState state={attendance} />
       </TableCell>
 
-      <TableCell align="right" onClick={(event) => event.stopPropagation()}>
-        <RowActions
-          row={g}
-          actions={actions}
-        />
+      <TableCell align="right">
+        {sending ? (
+          <CircularProgress size={20} />
+        ) : (
+          <RowActions row={g} actions={actions} />
+        )}
       </TableCell>
     </TableRow>
   );
@@ -93,9 +72,14 @@ const GuestRow = ({
 
 GuestRow.propTypes = {
   g: PropTypes.object.isRequired,
-  event_id: PropTypes.string.isRequired,
   isSelected: PropTypes.func.isRequired,
   handleSelectRow: PropTypes.func.isRequired,
+  onSend: PropTypes.func.isRequired,
+  sending: PropTypes.bool,
+};
+
+GuestRow.defaultProps = {
+  sending: false,
 };
 
 export default React.memo(GuestRow);

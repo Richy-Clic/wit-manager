@@ -3,7 +3,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 const WHATSAPP_TOKEN = Deno.env.get("WHATSAPP_TOKEN")
 const PHONE_NUMBER_ID = Deno.env.get("WHATSAPP_PHONE_ID")
 
-const USE_TEMPLATE = false // 🔥 cambia a true cuando aprueben tu template
+const USE_TEMPLATE = true
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -12,6 +12,19 @@ const corsHeaders = {
 }
 
 Deno.serve(async (req) => {
+  if (!WHATSAPP_TOKEN || !PHONE_NUMBER_ID) {
+    return new Response(
+      JSON.stringify({ error: "WhatsApp configuration missing" }),
+      {
+        status: 500,
+        headers: {
+          ...corsHeaders,
+          "Content-Type": "application/json",
+        },
+      }
+    )
+  }
+
   // ✅ Preflight (CORS)
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders })
@@ -58,10 +71,23 @@ Deno.serve(async (req) => {
           components: [
             {
               type: "body",
-              parameters: params.map((p: string) => ({
-                type: "text",
-                text: p,
-              })),
+              parameters: [
+                {
+                  type: "text",
+                  text: params[0], // Nombre del invitado
+                },
+              ],
+            },
+            {
+              type: "button",
+              sub_type: "url",
+              index: "0",
+              parameters: [
+                {
+                  type: "text",
+                  text: params[1], // Solo la parte dinámica de la URL
+                },
+              ],
             },
           ],
         },

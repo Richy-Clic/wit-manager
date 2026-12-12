@@ -1,29 +1,27 @@
-const parseMxPhone = (phone) => {
-  if (!phone) return null;
 
-  // 1. limpiar todo lo que no sea número
+const parseMxPhone = (phone) => {
+  if (!phone || typeof phone !== "string") return null;
+
   let cleaned = phone.replace(/\D/g, "");
 
-  // 2. quitar prefijos antiguos (044, 045)
+  // Eliminar prefijos nacionales antiguos
   cleaned = cleaned.replace(/^(044|045)/, "");
 
-  // 3. quitar +52 duplicado o mal formado
-  if (cleaned.startsWith("52") && cleaned.length === 12) {
-    // convertir 52XXXXXXXXXX → 521XXXXXXXXXX
-    cleaned = "521" + cleaned.slice(2);
-  }
-
-  // 4. si ya viene bien (521XXXXXXXXXX)
-  if (cleaned.length === 13 && cleaned.startsWith("521")) {
+  // Formato internacional antiguo: 521 + 10 dígitos
+  if (/^521\d{10}$/.test(cleaned)) {
     return cleaned;
   }
 
-  // 5. si viene como 10 dígitos (local)
-  if (cleaned.length === 10) {
-    return "521" + cleaned;
+  // Formato internacional: 52 + 10 dígitos
+  if (/^52\d{10}$/.test(cleaned)) {
+    return `521${cleaned.slice(2)}`;
   }
 
-  // 6. inválido
+  // Formato nacional: 10 dígitos
+  if (/^\d{10}$/.test(cleaned)) {
+    return `521${cleaned}`;
+  }
+
   return null;
 };
 

@@ -24,7 +24,6 @@ export default function NewGuestForm() {
     try {
       let newGroupId = groupid;
       let is_main = false;
-      console.log(groupid);
       
       if (groupid === "new") {
         let createdGroupId = await createGroup(event_id);
