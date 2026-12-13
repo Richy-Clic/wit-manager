@@ -10,6 +10,6 @@ export const EventColumns = [
 
 export const guestColumns = [
   { id: "name", label: "Nombre Invitado"},
-  { id: "attendance", label: "Asistencia"},
+  { id: "attendance", label: "Teléfono"},
   { id: "acciones" }
 ];

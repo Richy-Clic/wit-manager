@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+
+import { useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 
 import {
@@ -45,6 +46,7 @@ const GuestsTable = ({
 }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+
   const { event_id } = useParams();
   const { events } = useEvents();
 
@@ -56,13 +58,19 @@ const GuestsTable = ({
   const [sendingGuestIds, setSendingGuestIds] = useState([]);
   const [templateName, setTemplateName] = useState("");
 
+  // Referencias para bloquear solicitudes simultáneas
+  const activeGuestIdsRef = useRef(new Set());
+  const bulkSendingRef = useRef(false);
+
   const debouncedSearch = search.trim().toLowerCase();
 
-  // Generar el nombre de la plantilla usando el evento del contexto.
+  // --------------------------------------------------
+  // PLANTILLA DINÁMICA DE WHATSAPP
+  // --------------------------------------------------
+
   useEffect(() => {
     const loadWhatsAppTemplate = async () => {
       try {
-        // Esperar a que el provider cargue los eventos
         if (!Array.isArray(events) || !event_id) return;
 
         const currentEvent = events.find(
@@ -80,19 +88,25 @@ const GuestsTable = ({
 
         if (error) throw error;
 
-        const brandAlias = user?.user_metadata?.brand_alias || "wit";
+        const brandAlias =
+          user?.user_metadata?.brand_alias || "wit";
+
         const eventType = currentEvent.type_event;
 
         if (!eventType) {
           throw new Error("EVENT_TYPE_NOT_FOUND");
         }
 
-        const generatedTemplate = `${brandAlias}_${eventType}_mx`;
+        const generatedTemplate =
+          `${brandAlias}_${eventType}_mx`;
 
         setTemplateName(generatedTemplate);
-
       } catch (error) {
-        console.error("Error obteniendo plantilla de WhatsApp:", error);
+        console.error(
+          "Error obteniendo plantilla de WhatsApp:",
+          error
+        );
+
         setTemplateName("");
       }
     };
@@ -100,52 +114,103 @@ const GuestsTable = ({
     loadWhatsAppTemplate();
   }, [event_id, events]);
 
-  // Envío individual. Se comparte entre desktop y mobile.
-  const handleSendIndividual = async (guest) => {
+  // --------------------------------------------------
+  // SERVICIO COMPARTIDO DE ENVÍO
+  // --------------------------------------------------
+
+  const sendInvite = async (guest) => {
     if (!templateName) {
-      toast.error("No se pudo determinar la plantilla del evento");
-      return;
+      throw new Error("TEMPLATE_NOT_FOUND");
     }
 
-    if (sendingGuestIds.includes(guest.id)) return;
+    return sendWhatsAppInvite({
+      guest,
+      eventId: event_id,
+      templateName,
+    });
+  };
+
+  // --------------------------------------------------
+  // ENVÍO INDIVIDUAL
+  // --------------------------------------------------
+
+  const handleSendIndividual = async (guest) => {
+    // Evitar envíos durante un proceso masivo
+    if (bulkSendingRef.current) return;
+
+    // Evitar solicitudes duplicadas del mismo invitado
+    if (activeGuestIdsRef.current.has(guest.id)) return;
 
     try {
-      setSendingGuestIds((previous) => [...previous, guest.id]);
-      await sendWhatsAppInvite({
-        guest,
-        eventId: event_id,
-        templateName,
-      });
-      
-      toast.success(`Invitación enviada a ${guest.name}`);
+      // Bloquear inmediatamente, antes del siguiente render
+      activeGuestIdsRef.current.add(guest.id);
+
+      setSendingGuestIds((previous) => [
+        ...previous,
+        guest.id,
+      ]);
+
+      await sendInvite(guest);
+
+      toast.success(
+        `Invitación enviada a ${guest.name}`
+      );
     } catch (error) {
-      console.error("Error enviando WhatsApp:", error);
+      console.error(
+        `Error enviando invitación a ${guest.name}:`,
+        error
+      );
 
       const messages = {
-        NO_PHONE: "El invitado no tiene un teléfono registrado",
-        NO_SESSION: "Tu sesión expiró. Inicia sesión nuevamente.",
+        NO_PHONE:
+          "El invitado no tiene un teléfono registrado",
+
+        NO_SESSION:
+          "Tu sesión expiró. Inicia sesión nuevamente.",
+
+        TEMPLATE_NOT_FOUND:
+          "No se pudo determinar la plantilla del evento",
       };
 
       toast.error(
-        messages[error.message] || "No se pudo enviar la invitación"
+        messages[error.message] ||
+          `No se pudo enviar la invitación a ${guest.name}`
       );
     } finally {
+      activeGuestIdsRef.current.delete(guest.id);
+
       setSendingGuestIds((previous) =>
         previous.filter((id) => id !== guest.id)
       );
     }
   };
 
-  // Envío masivo utilizando el mismo service individual.
+  // --------------------------------------------------
+  // ENVÍO MASIVO (BULK)
+  // --------------------------------------------------
+
   const handleSendWhatsApp = async () => {
-    const guestsToSend = guests.filter((guest) =>
+    // Evitar procesos masivos simultáneos
+    if (bulkSendingRef.current) return;
+
+    // No iniciar bulk mientras haya envíos individuales
+    if (activeGuestIdsRef.current.size > 0) {
+      toast.error(
+        "Espera a que finalicen los envíos individuales"
+      );
+      return;
+    }
+
+    const guestsToSend = (guests || []).filter((guest) =>
       selected.includes(guest.id)
     );
 
     if (!guestsToSend.length) return;
 
     if (!templateName) {
-      toast.error("No se pudo determinar la plantilla del evento");
+      toast.error(
+        "No se pudo determinar la plantilla del evento"
+      );
       return;
     }
 
@@ -157,54 +222,139 @@ const GuestsTable = ({
       return;
     }
 
+    // Máximo de solicitudes simultáneas
+    const BATCH_SIZE = 5;
+
+    const successfulIds = [];
+    const failedResults = [];
+
     try {
+      // Bloqueo global
+      bulkSendingRef.current = true;
       setSending(true);
 
-      const results = await Promise.allSettled(
-        guestsToSend.map((guest) =>
-          sendWhatsAppInvite({
-            guest,
-            eventId: event_id,
-            templateName,
-          })
-        )
+      // Registrar todos los invitados en proceso
+      guestsToSend.forEach((guest) => {
+        activeGuestIdsRef.current.add(guest.id);
+      });
+
+      setSendingGuestIds(
+        guestsToSend.map((guest) => guest.id)
       );
 
-      const successCount = results.filter(
-        (result) => result.status === "fulfilled"
-      ).length;
+      // Procesar los invitados por lotes
+      for (
+        let i = 0;
+        i < guestsToSend.length;
+        i += BATCH_SIZE
+      ) {
+        const batch = guestsToSend.slice(
+          i,
+          i + BATCH_SIZE
+        );
 
-      const errorCount = results.length - successCount;
+        const results = await Promise.allSettled(
+          batch.map((guest) => sendInvite(guest))
+        );
 
-      if (successCount > 0) {
-        toast.success(`${successCount} mensajes enviados`);
+        const batchSuccessfulIds = [];
+
+        results.forEach((result, index) => {
+          const guest = batch[index];
+
+          if (result.status === "fulfilled") {
+            successfulIds.push(guest.id);
+            batchSuccessfulIds.push(guest.id);
+          } else {
+            failedResults.push({
+              guest,
+              error: result.reason,
+            });
+          }
+        });
+
+        // Liberar los invitados del lote procesado
+        batch.forEach((guest) => {
+          activeGuestIdsRef.current.delete(guest.id);
+        });
+
+        setSendingGuestIds((previous) =>
+          previous.filter(
+            (id) =>
+              !batch.some((guest) => guest.id === id)
+          )
+        );
+
+        // Quitar únicamente los invitados exitosos
+        if (batchSuccessfulIds.length > 0) {
+          setSelected((previous) =>
+            previous.filter(
+              (id) => !batchSuccessfulIds.includes(id)
+            )
+          );
+        }
       }
 
-      if (errorCount > 0) {
-        toast.error(`${errorCount} mensajes no pudieron enviarse`);
-        console.error(
-          "Errores de envío:",
-          results
-            .filter((result) => result.status === "rejected")
-            .map((result) => result.reason)
+      // ----------------------------------------------
+      // RESUMEN DE RESULTADOS
+      // ----------------------------------------------
+
+      if (successfulIds.length > 0) {
+        toast.success(
+          `${successfulIds.length} invitaciones enviadas correctamente`
         );
       }
 
-      setSelected([]);
+      if (failedResults.length > 0) {
+        toast.error(
+          `${failedResults.length} invitaciones no pudieron enviarse. Puedes intentarlo nuevamente.`
+        );
+
+        console.error(
+          "Invitaciones fallidas:",
+          failedResults.map(({ guest, error }) => ({
+            guest: guest.name,
+            guestId: guest.id,
+            error: error?.message || error,
+          }))
+        );
+      }
     } catch (error) {
-      console.error("Error en envío masivo:", error);
-      toast.error("Error al enviar mensajes");
+      console.error(
+        "Error durante el envío masivo:",
+        error
+      );
+
+      toast.error(
+        "Ocurrió un error durante el envío masivo"
+      );
     } finally {
+      // Liberar cualquier bloqueo restante
+      guestsToSend.forEach((guest) => {
+        activeGuestIdsRef.current.delete(guest.id);
+      });
+
+      bulkSendingRef.current = false;
+
       setSending(false);
+      setSendingGuestIds([]);
     }
   };
 
+  // --------------------------------------------------
+  // FILTRADO DE INVITADOS
+  // --------------------------------------------------
+
   const filteredGuests = useMemo(() => {
     return (guests || []).filter((guest) => {
-      const searchableText = `${guest.name || ""} ${guest.phone || ""
-        } ${guest.attendance || ""}`.toLowerCase();
+      const searchableText = `
+        ${guest.name || ""}
+        ${guest.phone || ""}
+        ${guest.attendance || ""}
+      `.toLowerCase();
 
-      const matchesSearch = searchableText.includes(debouncedSearch);
+      const matchesSearch =
+        searchableText.includes(debouncedSearch);
 
       const matchesAttendance =
         attendanceFilter === "all" ||
@@ -214,21 +364,32 @@ const GuestsTable = ({
     });
   }, [guests, debouncedSearch, attendanceFilter]);
 
+  // --------------------------------------------------
+  // ESTADOS DE SELECCIÓN
+  // --------------------------------------------------
+
   const isAllSelected =
     filteredGuests.length > 0 &&
-    filteredGuests.every((guest) => selected.includes(guest.id));
+    filteredGuests.every((guest) =>
+      selected.includes(guest.id)
+    );
 
   const isIndeterminate =
-    filteredGuests.some((guest) => selected.includes(guest.id)) &&
-    !isAllSelected;
+    filteredGuests.some((guest) =>
+      selected.includes(guest.id)
+    ) && !isAllSelected;
 
+  // Reiniciar paginación al cambiar filtros
   useEffect(() => {
     setPage(0);
   }, [search, attendanceFilter]);
 
+  // Seleccionar todos los invitados filtrados
   const handleSelectAll = (event) => {
     if (event.target.checked) {
-      const visibleIds = filteredGuests.map((guest) => guest.id);
+      const visibleIds = filteredGuests.map(
+        (guest) => guest.id
+      );
 
       setSelected((previous) => [
         ...new Set([...previous, ...visibleIds]),
@@ -244,6 +405,7 @@ const GuestsTable = ({
     }
   };
 
+  // Seleccionar invitado individual
   const handleSelectRow = (id) => {
     setSelected((previous) =>
       previous.includes(id)
@@ -251,6 +413,10 @@ const GuestsTable = ({
         : [...previous, id]
     );
   };
+
+  // --------------------------------------------------
+  // PAGINACIÓN
+  // --------------------------------------------------
 
   const handleChangePage = (_, newPage) => {
     setPage(newPage);
@@ -261,6 +427,7 @@ const GuestsTable = ({
     setPage(0);
   };
 
+  // Cerrar modal de eliminación
   const closeDeleteModal = () => {
     setOpenModal(false);
     setSelected([]);
@@ -270,6 +437,10 @@ const GuestsTable = ({
     page * rowsPerPage,
     page * rowsPerPage + rowsPerPage
   );
+
+  // --------------------------------------------------
+  // ESTADOS VACÍOS
+  // --------------------------------------------------
 
   if (!loading && (!guests || guests.length === 0)) {
     return (
@@ -287,7 +458,11 @@ const GuestsTable = ({
           Aún no tienes invitados
         </Typography>
 
-        <Typography variant="body2" color="text.secondary" mt={1}>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          mt={1}
+        >
           Agrega un invitado o importa tu lista para comenzar.
         </Typography>
       </Paper>
@@ -310,15 +485,24 @@ const GuestsTable = ({
           No encontramos invitados
         </Typography>
 
-        <Typography variant="body2" color="text.secondary" mt={1}>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          mt={1}
+        >
           Intenta con otra búsqueda o categoría.
         </Typography>
       </Paper>
     );
   }
 
+  // --------------------------------------------------
+  // RENDER
+  // --------------------------------------------------
+
   return (
     <>
+      {/* Acciones de invitados seleccionados */}
       {selected.length > 0 && (
         <Box mb={1.5}>
           <DeleteTableSection
@@ -330,7 +514,7 @@ const GuestsTable = ({
         </Box>
       )}
 
-      {/* Desktop */}
+      {/* DESKTOP */}
       {!isMobile ? (
         <Paper
           elevation={0}
@@ -342,15 +526,22 @@ const GuestsTable = ({
             borderRadius: 3,
           }}
         >
-          <TableContainer sx={{ width: "100%", overflowX: "auto" }}>
-            <Table stickyHeader size="medium" aria-label="Lista de invitados">
+          <TableContainer
+            sx={{
+              width: "100%",
+              overflowX: "auto",
+            }}
+          >
+            <Table
+              stickyHeader
+              size="medium"
+              aria-label="Lista de invitados"
+            >
               <TableHeader
-                selected={selected}
-                filteredEvents={filteredGuests}
-                handleSelectAll={handleSelectAll}
-                columns={guestColumns}
                 isAllSelected={isAllSelected}
                 isIndeterminate={isIndeterminate}
+                handleSelectAll={handleSelectAll}
+                columns={guestColumns}
               />
 
               <TableBody>
@@ -364,11 +555,15 @@ const GuestsTable = ({
                       index={index}
                       page={page}
                       rowsPerPage={rowsPerPage}
-                      event_id={event_id}
-                      isSelected={() => selected.includes(guest.id)}
+                      eventId={event_id}
+                      isSelected={() =>
+                        selected.includes(guest.id)
+                      }
                       handleSelectRow={handleSelectRow}
                       onSend={handleSendIndividual}
-                      sending={sendingGuestIds.includes(guest.id)}
+                      sending={sendingGuestIds.includes(
+                        guest.id
+                      )}
                     />
                   ))
                 )}
@@ -388,7 +583,7 @@ const GuestsTable = ({
           />
         </Paper>
       ) : (
-        /* Mobile */
+        /* MOBILE */
         <Paper
           elevation={0}
           sx={{
@@ -409,10 +604,15 @@ const GuestsTable = ({
               checked={isAllSelected}
               indeterminate={isIndeterminate}
               onChange={handleSelectAll}
-              disabled={loading || filteredGuests.length === 0}
+              disabled={
+                loading || filteredGuests.length === 0
+              }
             />
 
-            <Typography variant="body2" color="text.secondary">
+            <Typography
+              variant="body2"
+              color="text.secondary"
+            >
               Seleccionar todos ({filteredGuests.length})
             </Typography>
           </Box>
@@ -421,7 +621,9 @@ const GuestsTable = ({
 
           {loading ? (
             <Box>
-              {Array.from({ length: rowsPerPage }).map((_, index) => (
+              {Array.from({
+                length: rowsPerPage,
+              }).map((_, index) => (
                 <Box
                   key={index}
                   display="flex"
@@ -430,11 +632,21 @@ const GuestsTable = ({
                   px={1.5}
                   py={1.25}
                 >
-                  <Skeleton variant="circular" width={40} height={40} />
+                  <Skeleton
+                    variant="circular"
+                    width={40}
+                    height={40}
+                  />
 
                   <Box flex={1}>
-                    <Skeleton variant="text" width="65%" />
-                    <Skeleton variant="text" width="35%" />
+                    <Skeleton
+                      variant="text"
+                      width="65%"
+                    />
+                    <Skeleton
+                      variant="text"
+                      width="35%"
+                    />
                   </Box>
                 </Box>
               ))}
@@ -446,9 +658,12 @@ const GuestsTable = ({
               const actions = getGuestActions({
                 guest,
                 eventId: event_id,
-                sending: sendingGuestIds.includes(guest.id),
-                handleSend: () => handleSendIndividual(guest),
-                openAlertConfirm: () => { },
+                sending: sendingGuestIds.includes(
+                  guest.id
+                ),
+                handleSend: () =>
+                  handleSendIndividual(guest),
+                openAlertConfirm: () => {},
               }).filter(
                 (action) =>
                   !action.danger &&
@@ -469,7 +684,10 @@ const GuestsTable = ({
                     <Checkbox
                       size="small"
                       checked={selected.includes(guest.id)}
-                      onChange={() => handleSelectRow(guest.id)}
+                      onChange={() =>
+                        handleSelectRow(guest.id)
+                      }
+                      disabled={sending}
                     />
 
                     <Box flex={1} minWidth={0}>
@@ -486,7 +704,10 @@ const GuestsTable = ({
                       </Box>
                     </Box>
 
-                    <RowActions row={guest} actions={actions} />
+                    <RowActions
+                      row={guest}
+                      actions={actions}
+                    />
                   </Box>
 
                   <Divider />
@@ -508,6 +729,7 @@ const GuestsTable = ({
         </Paper>
       )}
 
+      {/* MODAL DE ELIMINACIÓN */}
       <DeleteGuestConfirm
         show={openModal}
         onHide={closeDeleteModal}
@@ -518,6 +740,10 @@ const GuestsTable = ({
     </>
   );
 };
+
+// --------------------------------------------------
+// PROP TYPES
+// --------------------------------------------------
 
 GuestsTable.propTypes = {
   guests: PropTypes.array,

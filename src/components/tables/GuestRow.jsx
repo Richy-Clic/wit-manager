@@ -20,12 +20,13 @@ const GuestRow = ({
   handleSelectRow,
   onSend,
   sending,
+  eventId,
 }) => {
   const attendance = getStringAttendance(g);
-
+  console.log(g)
   const actions = getGuestActions({
     guest: g,
-    eventId: g.event_id,
+    eventId,
     sending,
     handleSend: () => onSend(g),
     openAlertConfirm: () => {},
@@ -76,6 +77,7 @@ GuestRow.propTypes = {
   handleSelectRow: PropTypes.func.isRequired,
   onSend: PropTypes.func.isRequired,
   sending: PropTypes.bool,
+  eventId: PropTypes.string
 };
 
 GuestRow.defaultProps = {

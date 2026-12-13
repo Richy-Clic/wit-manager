@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import PropTypes from "prop-types";
 import {
@@ -44,21 +45,30 @@ export default function RowActions({ row, actions = [] }) {
         anchorEl={anchorEl}
         open={open}
         onClose={handleClose}
-        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-        transformOrigin={{ vertical: "top", horizontal: "right" }}
-        PaperProps={{
-          elevation: 3,
-          sx: {
-            borderRadius: 2,
-            minWidth: 200,
-            mt: 1
+        anchorOrigin={{
+          vertical: "bottom",
+          horizontal: "right"
+        }}
+        transformOrigin={{
+          vertical: "top",
+          horizontal: "right"
+        }}
+        slotProps={{
+          paper: {
+            elevation: 3,
+            sx: {
+              borderRadius: 2,
+              minWidth: 200,
+              mt: 1
+            }
           }
         }}
       >
         {actions.map((action, index) => {
-          if (action.divider) return <Divider key={index} />;
+          if (action.divider) {
+            return <Divider key={index} />;
+          }
 
-          // 👉 Link
           if (action.to) {
             return (
               <MenuItem
@@ -68,13 +78,14 @@ export default function RowActions({ row, actions = [] }) {
                 onClick={handleClose}
                 sx={getDangerStyles(action)}
               >
-                {action.icon && <ListItemIcon>{action.icon}</ListItemIcon>}
+                {action.icon && (
+                  <ListItemIcon>{action.icon}</ListItemIcon>
+                )}
                 <ListItemText>{action.label}</ListItemText>
               </MenuItem>
             );
           }
 
-          // 👉 Acción normal
           return (
             <MenuItem
               key={index}
@@ -85,7 +96,9 @@ export default function RowActions({ row, actions = [] }) {
               }}
               sx={getDangerStyles(action)}
             >
-              {action.icon && <ListItemIcon>{action.icon}</ListItemIcon>}
+              {action.icon && (
+                <ListItemIcon>{action.icon}</ListItemIcon>
+              )}
               <ListItemText>{action.label}</ListItemText>
             </MenuItem>
           );
@@ -102,6 +115,7 @@ function resolvePath(path, row) {
 
 function getDangerStyles(action) {
   if (!action.danger) return {};
+
   return {
     color: "error.main",
     "& .MuiListItemIcon-root": {
@@ -112,13 +126,19 @@ function getDangerStyles(action) {
 
 RowActions.propTypes = {
   row: PropTypes.shape({
-    id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired
+    id: PropTypes.oneOfType([
+      PropTypes.string,
+      PropTypes.number
+    ]).isRequired
   }).isRequired,
   actions: PropTypes.arrayOf(
     PropTypes.shape({
       label: PropTypes.string,
       icon: PropTypes.node,
-      to: PropTypes.oneOfType([PropTypes.string, PropTypes.func]),
+      to: PropTypes.oneOfType([
+        PropTypes.string,
+        PropTypes.func
+      ]),
       onClick: PropTypes.func,
       danger: PropTypes.bool,
       divider: PropTypes.bool
