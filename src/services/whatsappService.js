@@ -2,20 +2,25 @@
 import supabase from "../lib/supabaseClient";
 import parseMxPhone from "../utils/parserMxPhone";
 
-const FUNCTION_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-whatsapp`;
-
 export async function sendWhatsAppInvite({
   guest,
   eventId,
-  templateName
+  templateName,
 }) {
   if (!guest.phone) {
     throw new Error("NO_PHONE");
   }
 
-  const { data: { session } } = await supabase.auth.getSession();
+  const {
+    data: { session },
+    error: sessionError,
+  } = await supabase.auth.getSession();
 
-  if (!session) {
+  if (sessionError) {
+    throw sessionError;
+  }
+
+  if (!session?.access_token) {
     throw new Error("NO_SESSION");
   }
 
@@ -28,24 +33,37 @@ export async function sendWhatsAppInvite({
 
   const payload = {
     phone: phoneFormatted,
-    templateName: templateName,
+    templateName,
     params: [
       guest.name,
-      inviteUrl
+      inviteUrl,
     ],
   };
-  const response = await fetch(FUNCTION_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${session.access_token}`,
-    },
-    body: JSON.stringify(payload),
-  });
-  const data = await response.json();
 
-  if (!response.ok) {
-    throw new Error(data?.error || "SEND_ERROR");
+  const { data, error } = await supabase.functions.invoke(
+    "send-whatsapp",
+    {
+      body: payload,
+    }
+  );
+
+  if (error) {
+    console.error("Error invoking send-whatsapp:", error);
+
+    let details = null;
+
+    try {
+      details = await error.context?.json();
+    } catch {
+      // La respuesta no contiene JSON legible.
+    }
+
+    throw new Error(
+      details?.message ||
+      details?.error ||
+      error.message ||
+      "SEND_ERROR"
+    );
   }
 
   return data;
