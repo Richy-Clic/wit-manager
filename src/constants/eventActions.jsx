@@ -1,5 +1,6 @@
 import EditIcon from "@mui/icons-material/Edit";
 import PeopleIcon from "@mui/icons-material/People";
+import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
 import DeleteIcon from "@mui/icons-material/Delete";
 import FileUploadIcon from "@mui/icons-material/FileUpload";
 import VisibilityIcon from "@mui/icons-material/Visibility";
@@ -16,6 +17,11 @@ export const getEventActions = ({
     label: "Invitados",
     icon: <PeopleIcon fontSize="small" />,
     to: (event) => `/events/${event.id}/guests`,
+  },
+  {
+    label: "Check-in",
+    icon: <QrCodeScannerIcon fontSize="small" />,
+    to: (event) => `/events/${event.id}/checkin`,
   },
   {
     label: "Subir Imágenes",

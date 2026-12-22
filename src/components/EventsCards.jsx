@@ -28,6 +28,7 @@ import LocationOnOutlinedIcon from "@mui/icons-material/LocationOnOutlined";
 import ChurchOutlinedIcon from "@mui/icons-material/ChurchOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
+import QrCodeScannerOutlinedIcon from "@mui/icons-material/QrCodeScannerOutlined";
 import PhotoLibraryOutlinedIcon from "@mui/icons-material/PhotoLibraryOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
@@ -226,6 +227,11 @@ const EventsCards = ({ search }) => {
       label: "Invitados",
       icon: <PeopleAltOutlinedIcon fontSize="small" />,
       to: (row) => `/events/${row.id}/guests`,
+    },
+    {
+      label: "Check-in",
+      icon: <QrCodeScannerOutlinedIcon fontSize="small" />,
+      to: (row) => `/events/${row.id}/checkin`,
     },
     {
       label: "Subir imágenes",
@@ -559,6 +565,34 @@ const EventsCards = ({ search }) => {
     }}
   >
     {!isMobile && "Invitados"}
+  </Button>
+
+  <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
+
+  <Button
+    component={Link}
+    to={`/events/${event.id}/checkin`}
+    color="inherit"
+    startIcon={<QrCodeScannerOutlinedIcon />}
+    size="small"
+    sx={{
+      borderRadius: 0,
+      color: "text.secondary",
+      fontWeight: 500,
+      textTransform: "none",
+      px: { xs: 1, sm: 1.5 },
+      py: 1.5,
+      minWidth: { xs: 40, sm: "auto" },
+      "& .MuiButton-startIcon": {
+        mr: { xs: 0, sm: 1 },
+      },
+      "&:hover": {
+        color: "primary.main",
+        backgroundColor: "action.hover",
+      },
+    }}
+  >
+    {!isMobile && "Check-in"}
   </Button>
 
   <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />

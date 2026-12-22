@@ -20,6 +20,7 @@ import Events from "./pages/Events.jsx";
 import NewEvent from "./pages/NewEvent.jsx";
 import EditEvent from "./pages/EditEvent.jsx";
 import Guests from "./pages/Guests.jsx";
+import CheckIn from "./pages/CheckIn.jsx";
 import NewGuest from "./pages/NewGuest.jsx";
 import EditGuest from "./pages/EditGuest.jsx";
 import AddGuestsList from "./pages/AddGuestsList.jsx";
@@ -36,6 +37,7 @@ function GuestRoutes() {
       <Routes>
         <Route index element={<EditEvent />} />
         <Route path="guests" element={<Guests />} />
+        <Route path="checkin" element={<CheckIn />} />
         <Route path="newguest" element={<NewGuest />} />
         <Route path="guest/:guest_id" element={<EditGuest />} />
         <Route path="addguestslist" element={<AddGuestsList />} />

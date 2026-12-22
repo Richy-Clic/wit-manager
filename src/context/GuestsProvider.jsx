@@ -27,6 +27,10 @@ export const GuestsProvider = ({ children }) => {
         phone,
         attendance,
         access_token,
+        ticket_token,
+        check_in,
+        checked_in_at,
+        "table",
         is_main,
         group_id,
         groups (
@@ -171,6 +175,20 @@ export const GuestsProvider = ({ children }) => {
   }
 };
 
+  const checkInGuest = async (id) => {
+    return updateGuestAttendance(id, {
+      check_in: true,
+      checked_in_at: new Date().toISOString(),
+    });
+  };
+
+  const undoCheckIn = async (id) => {
+    return updateGuestAttendance(id, {
+      check_in: false,
+      checked_in_at: null,
+    });
+  };
+
   const deleteGuest = async (id) => {
     try {
       const { data, error } = await supabase
@@ -286,7 +304,9 @@ export const GuestsProvider = ({ children }) => {
         mainGuests,
         createGroup,
         deleteGroup,
-        updateGuestAttendance
+        updateGuestAttendance,
+        checkInGuest,
+        undoCheckIn
       }}
     >
       {children}
