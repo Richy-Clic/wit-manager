@@ -1,12 +1,15 @@
-import { useState, createContext, useEffect, useCallback } from "react";
+import { useState, createContext, useEffect, useCallback, useContext } from "react";
 import PropTypes from "prop-types";
 import supabase from "../lib/supabaseClient";
 import { uploadEventImage } from "../services/uploadEventImage";
 import convert2WebP from "../utils/convert2Webp";
+import { getCurrentUser } from "../services/getCurrentUser";
+import { AuthContext } from "./AuthProvider";
 
 export const EventsContext = createContext();
 
 export const EventsProvider = ({ children }) => {
+  const { user, loading: authLoading } = useContext(AuthContext);
 
   const [loadingEvents, setLoadingEvents] = useState(true);
   const [loadingTemplates, setLoadingTemplates] = useState(true);
@@ -22,9 +25,12 @@ export const EventsProvider = ({ children }) => {
   const getEvents = async () => {
     setLoadingEvents(true);
     try {
+      const currentUser = await getCurrentUser();
+
       const { data, error } = await supabase
         .from("events")
         .select("*")
+        .eq("user_id", currentUser.id)
         .order("created_at", { ascending: false });
 
       if (error) throw error;
@@ -41,16 +47,9 @@ export const EventsProvider = ({ children }) => {
   const createEvent = async (event) => {
     setLoadingEvents(true);
     try {
-      const authData = localStorage.getItem("sb-kwawewgowfcxilsewbts-auth-token");
+      const currentUser = await getCurrentUser();
 
-      if (!authData) throw new Error("No hay usuario logueado, por favor inicia sesión.");
-
-      const { access_token } = JSON.parse(authData);
-      const { data: { user }, error: userError } = await supabase.auth.getUser(access_token);
-
-      if (userError) throw userError;
-
-      const payload = { ...event, user_id: user.id };
+      const payload = { ...event, user_id: currentUser.id };
       const { data, error } = await supabase
         .from("events")
         .insert([payload])
@@ -237,6 +236,14 @@ export const EventsProvider = ({ children }) => {
   //  INIT
   // ========================
   useEffect(() => {
+    if (authLoading) return;
+
+    if (!user) {
+      setEvents([]);
+      setLoadingEvents(false);
+      return;
+    }
+
     getEvents();
     getTemplates();
 
@@ -245,7 +252,12 @@ export const EventsProvider = ({ children }) => {
       .channel("events")
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "events" },
+        {
+          event: "*",
+          schema: "public",
+          table: "events",
+          filter: `user_id=eq.${user.id}`,
+        },
         (payload) => {
           console.log("Cambio en Events:", payload);
           getEvents();
@@ -256,7 +268,7 @@ export const EventsProvider = ({ children }) => {
     return () => {
       supabase.removeChannel(subscription);
     };
-  }, []);
+  }, [user, authLoading]);
 
   return (
     <EventsContext.Provider

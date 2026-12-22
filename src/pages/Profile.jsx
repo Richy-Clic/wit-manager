@@ -1,24 +1,26 @@
 import { useEffect, useState } from "react";
 import { Avatar, Box, Typography, CircularProgress, Paper, Container, Grid } from "@mui/material";
-import supabase from "../lib/supabaseClient";
+import { getCurrentUser } from "../services/getCurrentUser";
 
 export default function Profile() {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        const getUser = async () => {
+        const loadUser = async () => {
             setLoading(true);
-            const { data, error } = await supabase.auth.getUser();
-            if (error) {
+            try {
+                const currentUser = await getCurrentUser();
+                setUser(currentUser);
+            } catch (error) {
                 console.error("Error fetching user:", error.message);
-            } else {
-                setUser(data.user);
+                setUser(null);
+            } finally {
+                setLoading(false);
             }
-            setLoading(false);
         };
 
-        getUser();
+        loadUser();
     }, []);
 
     if (loading) {

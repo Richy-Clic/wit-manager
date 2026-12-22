@@ -20,8 +20,8 @@ import { useTheme } from "@mui/material/styles";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 
-import supabase from "../lib/supabaseClient.js";
 import { sendWhatsAppInvite } from "../services/whatsappService.js";
+import { getCurrentUser } from "../services/getCurrentUser.js";
 
 import DeleteGuestConfirm from "./modales/DeleteGuestConfirm.jsx";
 import SkeletonTable from "./skeletons/STable.jsx";
@@ -81,12 +81,7 @@ const GuestsTable = ({
           throw new Error("EVENT_NOT_FOUND");
         }
 
-        const {
-          data: { user },
-          error,
-        } = await supabase.auth.getUser();
-
-        if (error) throw error;
+        const user = await getCurrentUser();
 
         const brandAlias =
           user?.user_metadata?.brand_alias || "wit";
