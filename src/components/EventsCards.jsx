@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 
@@ -47,6 +47,22 @@ import ChipState from "./ChipState.jsx";
 import MotionCollapse from "./motion/MotionCollapse.jsx";
 import EventCardSkeleton from "./skeletons/EventCardSkeleton.jsx";
 
+const listScrollbarSx = {
+  overflowY: "auto",
+  scrollbarGutter: "stable",
+  scrollbarWidth: "thin",
+  "&::-webkit-scrollbar": {
+    width: 8,
+  },
+  "&::-webkit-scrollbar-thumb": {
+    backgroundColor: "divider",
+    borderRadius: 8,
+  },
+  "&::-webkit-scrollbar-track": {
+    backgroundColor: "transparent",
+  },
+};
+
 const EventsCards = ({ search }) => {
   const {
     events,
@@ -67,6 +83,7 @@ const EventsCards = ({ search }) => {
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(6);
+  const listScrollRef = useRef(null);
 
   const [isClosing, setIsClosing] = useState(false);
 
@@ -74,6 +91,14 @@ const EventsCards = ({ search }) => {
     if (!selectedEventId || !events) return null;
     return events.find((event) => event.id === selectedEventId) || null;
   }, [events, selectedEventId]);
+
+  const showDetailPanel = Boolean(selectedEvent) && (showDetails || isClosing);
+  const splitDesktop = !isMobile && showDetailPanel;
+
+  useEffect(() => {
+    if (!splitDesktop) return;
+    window.scrollTo({ top: 0 });
+  }, [splitDesktop]);
 
   const [eventToDelete, setEventToDelete] = useState(null);
   const [openModal, setOpenModal] = useState(false);
@@ -243,11 +268,13 @@ const EventsCards = ({ search }) => {
 
   const handleChangePage = (_, newPage) => {
     setPage(newPage);
+    listScrollRef.current?.scrollTo({ top: 0 });
   };
 
   const handleChangeRowsPerPage = (event) => {
     setRowsPerPage(Number(event.target.value));
     setPage(0);
+    listScrollRef.current?.scrollTo({ top: 0 });
   };
 
   // --------------------------------------------------
@@ -858,12 +885,14 @@ const EventsCards = ({ search }) => {
 
   const showList = !isMobile || (!showDetails && !isClosing);
 
-  // Mientras se anima el cierre, el panel sigue ocupando su columna.
-  const showDetailPanel = Boolean(selectedEvent) && (showDetails || isClosing);
-
   return (
-    <Box>
-      <Grid container spacing={2} alignItems="flex-start">
+    <Box sx={splitDesktop ? { height: "100%", minHeight: 0 } : undefined}>
+      <Grid
+        container
+        spacing={2}
+        alignItems={splitDesktop ? "stretch" : "flex-start"}
+        sx={splitDesktop ? { height: "100%" } : undefined}
+      >
         {/* Lista de eventos */}
         {showList && (
           <Grid
@@ -873,31 +902,51 @@ const EventsCards = ({ search }) => {
             sx={{
               minWidth: 0,
               transition: "width .35s ease",
+              ...(splitDesktop && {
+                height: "100%",
+                display: "flex",
+                flexDirection: "column",
+                minHeight: 0,
+              }),
             }}
           >
-            <Grid container spacing={2}>
-              {paginatedEvents.map((event, index) => {
-                const entering = enteringEventIds.includes(event.id);
-                const exiting = exitingEventIds.includes(event.id);
+            <Box
+              ref={listScrollRef}
+              sx={
+                splitDesktop
+                  ? {
+                      flex: 1,
+                      minHeight: 0,
+                      pr: 0.5,
+                      ...listScrollbarSx,
+                    }
+                  : undefined
+              }
+            >
+              <Grid container spacing={2}>
+                {paginatedEvents.map((event, index) => {
+                  const entering = enteringEventIds.includes(event.id);
+                  const exiting = exitingEventIds.includes(event.id);
 
-                return (
-                  <Grid
-                    item
-                    xs={12}
-                    md={showDetailPanel ? 12 : 4}
-                    key={event.id}
-                  >
-                    <MotionCollapse
-                      entering={entering}
-                      exiting={exiting}
-                      delay={entering ? Math.min(index, 5) * 50 : 0}
+                  return (
+                    <Grid
+                      item
+                      xs={12}
+                      md={showDetailPanel ? 12 : 4}
+                      key={event.id}
                     >
-                      {renderEventCard(event)}
-                    </MotionCollapse>
-                  </Grid>
-                );
-              })}
-            </Grid>
+                      <MotionCollapse
+                        entering={entering}
+                        exiting={exiting}
+                        delay={entering ? Math.min(index, 5) * 50 : 0}
+                      >
+                        {renderEventCard(event)}
+                      </MotionCollapse>
+                    </Grid>
+                  );
+                })}
+              </Grid>
+            </Box>
 
             <TablePagination
               component="div"
@@ -907,10 +956,30 @@ const EventsCards = ({ search }) => {
               rowsPerPageOptions={[6, 12, 24]}
               onPageChange={handleChangePage}
               onRowsPerPageChange={handleChangeRowsPerPage}
-              labelRowsPerPage="Eventos por página:"
+              labelRowsPerPage={splitDesktop ? "" : "Eventos por página:"}
               sx={{
                 mt: 1,
                 borderBottom: 0,
+                flexShrink: 0,
+                overflow: "hidden",
+                ...(splitDesktop && {
+                  "& .MuiTablePagination-toolbar": {
+                    flexWrap: "wrap",
+                    justifyContent: "space-between",
+                    px: 0,
+                    minHeight: 48,
+                    gap: 0.5,
+                  },
+                  "& .MuiTablePagination-spacer": {
+                    display: "none",
+                  },
+                  "& .MuiTablePagination-selectLabel": {
+                    display: "none",
+                  },
+                  "& .MuiTablePagination-displayedRows": {
+                    mx: 0,
+                  },
+                }),
               }}
             />
           </Grid>
@@ -924,6 +993,11 @@ const EventsCards = ({ search }) => {
             md={showList ? 7 : 12}
             sx={{
               minWidth: 0,
+              ...(splitDesktop && {
+                height: "100%",
+                minHeight: 0,
+                ...listScrollbarSx,
+              }),
             }}
           >
             <Box

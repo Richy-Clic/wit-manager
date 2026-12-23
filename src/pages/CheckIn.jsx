@@ -249,74 +249,88 @@ const CheckIn = () => {
       <Card sx={{ p: { xs: 2, md: 2.5 }, mb: 2.5 }}>
         <Box
           display="flex"
-          flexDirection={{ xs: "column", md: "row" }}
+          flexDirection={{ xs: "column", lg: "row" }}
           gap={2.5}
-          alignItems={{ xs: "stretch", md: "center" }}
+          alignItems={{ xs: "stretch", lg: "center" }}
         >
           <Box
-            sx={{
-              width: { xs: "100%", md: 148 },
-              height: { xs: 160, md: 108 },
-              borderRadius: 3,
-              overflow: "hidden",
-              bgcolor: "action.hover",
-              flexShrink: 0,
-            }}
+            display="flex"
+            flexDirection={{ xs: "column", sm: "row" }}
+            gap={{ xs: 1.5, sm: 2 }}
+            alignItems={{ xs: "stretch", sm: "center" }}
+            flex={1}
+            minWidth={0}
           >
-            {headerImage ? (
-              <Box
-                component="img"
-                src={headerImage}
-                alt={event?.title_event || "Evento"}
-                sx={{ width: "100%", height: "100%", objectFit: "cover" }}
-              />
-            ) : (
-              <Box
-                sx={{
-                  height: "100%",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: "text.secondary",
-                }}
-              >
-                <PeopleAltOutlinedIcon />
-              </Box>
-            )}
-          </Box>
-
-          <Box flex={1} minWidth={0}>
-            <Typography variant="h5" fontWeight={700}>
-              {event?.title_event || getEventDisplayName(event)}
-            </Typography>
-            <Typography color="text.secondary" mb={1}>
-              {getEventDisplayName(event)}
-            </Typography>
-
-            <Stack spacing={0.6}>
-              <Stack direction="row" spacing={1} alignItems="center">
-                <CalendarMonthOutlinedIcon
-                  fontSize="small"
-                  color="action"
+            <Box
+              sx={{
+                width: { xs: "100%", sm: 112, md: 132, lg: 148 },
+                height: { xs: 160, sm: 112, md: 108, lg: 108 },
+                borderRadius: 3,
+                overflow: "hidden",
+                bgcolor: "action.hover",
+                flexShrink: 0,
+              }}
+            >
+              {headerImage ? (
+                <Box
+                  component="img"
+                  src={headerImage}
+                  alt={event?.title_event || "Evento"}
+                  sx={{ width: "100%", height: "100%", objectFit: "cover" }}
                 />
-                <Typography variant="body2" sx={{ textTransform: "capitalize" }}>
-                  {formatEventDate(event?.event_date)}
-                </Typography>
-              </Stack>
-
-              {event?.location && (
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <LocationOnOutlinedIcon fontSize="small" color="action" />
-                  <Typography variant="body2">{event.location}</Typography>
-                </Stack>
+              ) : (
+                <Box
+                  sx={{
+                    height: "100%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "text.secondary",
+                  }}
+                >
+                  <PeopleAltOutlinedIcon />
+                </Box>
               )}
-            </Stack>
+            </Box>
+
+            <Box flex={1} minWidth={0}>
+              <Typography variant="h5" fontWeight={700}>
+                {event?.title_event || getEventDisplayName(event)}
+              </Typography>
+              <Typography color="text.secondary" mb={1}>
+                {getEventDisplayName(event)}
+              </Typography>
+
+              <Stack spacing={0.6}>
+                <Stack direction="row" spacing={1} alignItems="flex-start">
+                  <CalendarMonthOutlinedIcon
+                    fontSize="small"
+                    color="action"
+                    sx={{ mt: 0.2 }}
+                  />
+                  <Typography variant="body2" sx={{ textTransform: "capitalize" }}>
+                    {formatEventDate(event?.event_date)}
+                  </Typography>
+                </Stack>
+
+                {event?.location && (
+                  <Stack direction="row" spacing={1} alignItems="flex-start">
+                    <LocationOnOutlinedIcon
+                      fontSize="small"
+                      color="action"
+                      sx={{ mt: 0.2 }}
+                    />
+                    <Typography variant="body2">{event.location}</Typography>
+                  </Stack>
+                )}
+              </Stack>
+            </Box>
           </Box>
 
           <Stack
             direction="row"
             spacing={1.5}
-            sx={{ width: { xs: "100%", md: "auto" } }}
+            sx={{ width: { xs: "100%", lg: "auto" } }}
           >
             {[
               { label: "Invitados", value: stats.total },
@@ -327,7 +341,7 @@ const CheckIn = () => {
                 key={item.label}
                 sx={{
                   flex: 1,
-                  minWidth: { md: 108 },
+                  minWidth: { xs: 0, lg: 108 },
                   px: 1.5,
                   py: 1.25,
                   borderRadius: 3,

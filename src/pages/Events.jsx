@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
-import { Box, Button, Container } from "@mui/material";
+import { Box, Button, Container, useMediaQuery } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 
 import { toast } from "sonner";
@@ -9,9 +10,14 @@ import { toast } from "sonner";
 import SearchInput from "../components/SearchInput.jsx";
 import PageTitle from "../components/PageTitle.jsx";
 import EventsCards from "../components/EventsCards.jsx";
+import { useEvents } from "../hooks/useEvents.js";
 
 const Events = () => {
   const [search, setSearch] = useState("");
+  const { showEventDetails } = useEvents();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  const splitView = !isMobile && showEventDetails;
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -30,7 +36,19 @@ const Events = () => {
   }, [location, navigate]);
 
   return (
-    <Container maxWidth="xl">
+    <Container
+      maxWidth="xl"
+      sx={
+        splitView
+          ? {
+              height: "calc(100vh - 48px)",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+            }
+          : undefined
+      }
+    >
       <Box
         sx={{
           display: "flex",
@@ -40,6 +58,7 @@ const Events = () => {
           mt: { xs: 0, md: 4 },
           gap: 2,
           mb: 3,
+          flexShrink: 0,
         }}
       >
         <PageTitle>Mis Eventos</PageTitle>
@@ -90,7 +109,15 @@ const Events = () => {
         </Box>
       </Box>
 
-      <EventsCards search={search} />
+      <Box
+        sx={
+          splitView
+            ? { flex: 1, minHeight: 0, overflow: "hidden" }
+            : undefined
+        }
+      >
+        <EventsCards search={search} />
+      </Box>
     </Container>
   );
 };
