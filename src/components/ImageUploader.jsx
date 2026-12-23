@@ -6,6 +6,7 @@ import {
   IconButton,
   Dialog
 } from "@mui/material";
+import { alpha, useTheme } from "@mui/material/styles";
 import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
 import DeleteIcon from "@mui/icons-material/Delete";
 
@@ -16,15 +17,32 @@ export default function ImageUploader({
   type,
   onRemove,
   label = "Sube imágenes",
-  max = 5
+  max = 5,
+  disabled = false
 }) {
   const [preview, setPreview] = useState(null);
+  const [dragOver, setDragOver] = useState(false);
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
+
+  const emptySlotBg = isDark
+    ? alpha(theme.palette.common.white, 0.04)
+    : theme.palette.background.default;
+  const filledSlotBg = isDark
+    ? alpha(theme.palette.common.black, 0.24)
+    : theme.palette.background.default;
 
   // DROP
   const handleDrop = useCallback(
     (e) => {
       e.preventDefault();
-      const dropped = Array.from(e.dataTransfer.files);
+      setDragOver(false);
+      if (disabled) return;
+
+      const dropped = Array.from(e.dataTransfer.files).filter((file) =>
+        file.type.startsWith("image/")
+      );
+      if (!dropped.length) return;
 
       if (multiple) {
         setFiles((prev) => [...prev, ...dropped].slice(0, max));
@@ -32,11 +50,13 @@ export default function ImageUploader({
         setFiles(dropped[0]);
       }
     },
-    [multiple, setFiles, max]
+    [disabled, multiple, setFiles, max]
   );
 
   // CHANGE
   const handleChange = (e, index = null) => {
+    if (disabled) return;
+
     const selected = Array.from(e.target.files);
     if (!selected.length) return;
 
@@ -52,10 +72,13 @@ export default function ImageUploader({
     } else {
       setFiles(selected[0]);
     }
+
+    e.target.value = "";
   };
 
   // REMOVE
  const handleRemove = (index) => {
+  if (disabled) return;
   if (!multiple) return setFiles(null);
 
   setFiles((prev) => {
@@ -92,13 +115,19 @@ export default function ImageUploader({
 
       <Box
         onDrop={handleDrop}
-        onDragOver={(e) => e.preventDefault()}
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!disabled) setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
         sx={{
           display: "grid",
           gridTemplateColumns: multiple
             ? "repeat(auto-fill, minmax(120px, 1fr))"
             : "1fr",
-          gap: 2
+          gap: 2,
+          opacity: disabled ? 0.7 : 1,
+          pointerEvents: disabled ? "none" : "auto"
         }}
       >
         {visibleSlots.map((file, index) => (
@@ -110,10 +139,10 @@ export default function ImageUploader({
               height: multiple ? 120 : 200,
               borderRadius: 3,
               overflow: "hidden",
-              background:
-                "linear-gradient(180deg, #ffffff 0%, #f7f8fa 100%)",
-              border: "1px solid rgba(0,0,0,0.08)",
-              boxShadow: "0 2px 6px rgba(0,0,0,0.05)"
+              bgcolor: file ? filledSlotBg : emptySlotBg,
+              border: file ? "1px solid" : "1.5px dashed",
+              borderColor: !file && dragOver ? "primary.main" : "divider",
+              transition: "border-color 0.2s ease, background-color 0.2s ease"
             }}
           >
             {/* IMAGE */}
@@ -156,7 +185,7 @@ export default function ImageUploader({
                 {/* REPLACE BUTTON */}
 
                 <Box
-                  onClick={() => document.getElementById(`replace-${index}`).click()}
+                  onClick={() => document.getElementById(`replace-${type}-${index}`).click()}
                   sx={{
                     position: "absolute",
                     bottom: 0,
@@ -178,8 +207,9 @@ export default function ImageUploader({
                 </Box>
 
                 <input
-                  id={`replace-${index}`}
+                  id={`replace-${type}-${index}`}
                   type="file"
+                  accept="image/*"
                   hidden
                   onChange={(e) => handleChange(e, index)}
                 />
@@ -194,17 +224,24 @@ export default function ImageUploader({
                   flexDirection: "column",
                   alignItems: "center",
                   justifyContent: "center",
+                  gap: 0.5,
                   cursor: "pointer",
-                  color: "text.secondary"
+                  color: "text.secondary",
+                  transition: "background-color 0.2s ease, color 0.2s ease",
+                  "&:hover": {
+                    bgcolor: "action.hover",
+                    color: "text.primary"
+                  }
                 }}
               >
-                <AddPhotoAlternateIcon sx={{ color: "#616161" }} />
-                <Typography variant="caption" sx={{ color: "#616161" }}>
+                <AddPhotoAlternateIcon />
+                <Typography variant="caption" color="inherit">
                   Agregar
                 </Typography>
 
                 <input
                   type="file"
+                  accept="image/*"
                   hidden
                   onChange={(e) => handleChange(e)}
                 />
@@ -241,7 +278,7 @@ export default function ImageUploader({
       </Dialog>
 
       {multiple && (
-        <Typography variant="caption" mt={1} display="block">
+        <Typography variant="caption" color="text.secondary" mt={1} display="block">
           Máximo {max} imágenes
         </Typography>
       )}
@@ -256,5 +293,6 @@ ImageUploader.propTypes = {
   files: PropTypes.any,
   type: PropTypes.string,
   setFiles: PropTypes.func.isRequired,
-  onRemove: PropTypes.func
+  onRemove: PropTypes.func,
+  disabled: PropTypes.bool
 };

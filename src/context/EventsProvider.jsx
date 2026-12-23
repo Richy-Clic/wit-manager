@@ -1,10 +1,12 @@
-import { useState, createContext, useEffect, useCallback, useContext } from "react";
+import { useState, createContext, useEffect, useCallback, useContext, useRef } from "react";
 import PropTypes from "prop-types";
 import supabase from "../lib/supabaseClient";
 import { uploadEventImage } from "../services/uploadEventImage";
 import convert2WebP from "../utils/convert2Webp";
 import { getCurrentUser } from "../services/getCurrentUser";
 import { AuthContext } from "./AuthProvider";
+import { LIST_MOTION_MS } from "../utils/actionTiming.js";
+import { mergeItemsWithExiting } from "../utils/listMotion.js";
 
 export const EventsContext = createContext();
 
@@ -17,6 +19,74 @@ export const EventsProvider = ({ children }) => {
   const [events, setEvents] = useState(null);
   const [templates, setTemplates] = useState([]);
   const [images, setImages] = useState([]);
+  const [selectedEventId, setSelectedEventId] = useState(null);
+  const [showEventDetails, setShowEventDetails] = useState(false);
+  const [enteringEventIds, setEnteringEventIds] = useState([]);
+  const [exitingEventIds, setExitingEventIds] = useState([]);
+  const eventsRef = useRef(events);
+  const exitingEventsRef = useRef([]);
+  const eventMotionTimeoutsRef = useRef([]);
+
+  useEffect(() => {
+    eventsRef.current = events;
+  }, [events]);
+
+  useEffect(() => {
+    const timeoutsRef = eventMotionTimeoutsRef;
+    return () => {
+      timeoutsRef.current.forEach((timeoutId) => {
+        window.clearTimeout(timeoutId);
+      });
+    };
+  }, []);
+
+  const markEventsEntering = (ids) => {
+    const nextIds = ids.filter(Boolean);
+    if (!nextIds.length) return;
+
+    setEnteringEventIds(nextIds);
+  };
+
+  const clearEnteringEventIds = () => {
+    setEnteringEventIds([]);
+  };
+
+  const holdEventsForExit = (ids) => {
+    const uniqueIds = [...new Set(ids.filter(Boolean))];
+    if (!uniqueIds.length) return;
+
+    const snapshots = (eventsRef.current || []).filter((event) =>
+      uniqueIds.includes(event.id)
+    );
+
+    exitingEventsRef.current = [
+      ...exitingEventsRef.current.filter(
+        (event) => !uniqueIds.includes(event.id)
+      ),
+      ...snapshots,
+    ];
+  };
+
+  const playEventsExit = (ids) => {
+    const uniqueIds = [...new Set(ids.filter(Boolean))];
+    if (!uniqueIds.length) return;
+
+    holdEventsForExit(uniqueIds);
+    setExitingEventIds((prev) => [...new Set([...prev, ...uniqueIds])]);
+
+    const timeoutId = window.setTimeout(() => {
+      setEvents((prev) =>
+        (prev || []).filter((event) => !uniqueIds.includes(event.id))
+      );
+      exitingEventsRef.current = exitingEventsRef.current.filter(
+        (event) => !uniqueIds.includes(event.id)
+      );
+      setExitingEventIds((prev) =>
+        prev.filter((id) => !uniqueIds.includes(id))
+      );
+    }, LIST_MOTION_MS);
+    eventMotionTimeoutsRef.current.push(timeoutId);
+  };
 
 
   // ========================
@@ -35,7 +105,9 @@ export const EventsProvider = ({ children }) => {
 
       if (error) throw error;
 
-      setEvents(data);
+      setEvents((prev) =>
+        mergeItemsWithExiting(data, exitingEventsRef.current, prev)
+      );
     } catch (err) {
       console.error("Error fetching events:", err.message);
       setEvents([]);
@@ -58,6 +130,7 @@ export const EventsProvider = ({ children }) => {
       if (error) throw error;
 
       setEvents(prev => [data[0], ...(prev || [])]);
+      markEventsEntering([data[0].id]);
 
       return data;
     } catch (error) {
@@ -101,7 +174,7 @@ export const EventsProvider = ({ children }) => {
 
       if (error) throw error;
 
-      setEvents((prev) => prev.filter((w) => w.id !== id));
+      holdEventsForExit([id]);
       return true;
     } catch (err) {
       console.error("Error deleting event:", err.message);
@@ -241,6 +314,8 @@ export const EventsProvider = ({ children }) => {
     if (!user) {
       setEvents([]);
       setLoadingEvents(false);
+      setSelectedEventId(null);
+      setShowEventDetails(false);
       return;
     }
 
@@ -277,8 +352,16 @@ export const EventsProvider = ({ children }) => {
         loadingTemplates,
         loadingImgages,
         events,
+        enteringEventIds,
+        exitingEventIds,
+        clearEnteringEventIds,
+        playEventsExit,
         templates,
         images,
+        selectedEventId,
+        setSelectedEventId,
+        showEventDetails,
+        setShowEventDetails,
         getEvents,
         createEvent,
         updateEvent,

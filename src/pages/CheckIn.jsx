@@ -29,9 +29,11 @@ import UndoRoundedIcon from "@mui/icons-material/UndoRounded";
 import { toast } from "sonner";
 
 import PageTitle from "../components/PageTitle.jsx";
+import LoadingButton from "../components/LoadingButton.jsx";
 import SearchInput from "../components/SearchInput.jsx";
 import QrScanner from "../components/QrScanner.jsx";
 import ChipState from "../components/ChipState.jsx";
+import { CheckInRowSkeleton } from "../components/skeletons/GuestRowSkeleton.jsx";
 import { useEvents } from "../hooks/useEvents.js";
 import { useGuests } from "../hooks/useGuests.js";
 import { getStringAttendance } from "../utils/guestUtils.js";
@@ -444,13 +446,14 @@ const CheckIn = () => {
                         {isGuestCheckedIn(member) ? (
                           <Chip size="small" color="success" label="Ingresó" />
                         ) : (
-                          <Button
+                          <LoadingButton
                             size="small"
                             onClick={() => handleCheckIn(member)}
-                            disabled={busyId === member.id}
+                            loading={busyId === member.id}
+                            loadingText="Confirmando..."
                           >
                             Registrar
-                          </Button>
+                          </LoadingButton>
                         )}
                       </Box>
                     ))}
@@ -489,9 +492,9 @@ const CheckIn = () => {
               </Box>
 
               {loading && (
-                <Typography color="text.secondary">
-                  Cargando invitados...
-                </Typography>
+                <Stack spacing={1}>
+                  <CheckInRowSkeleton rows={4} />
+                </Stack>
               )}
 
               {!loading && recentCheckIns.length === 0 && (
@@ -540,15 +543,16 @@ const CheckIn = () => {
                     >
                       {formatCheckInTime(guest.checked_in_at)}
                     </Typography>
-                    <Button
+                    <LoadingButton
                       size="small"
                       color="inherit"
                       onClick={() => handleUndo(guest)}
-                      disabled={busyId === guest.id}
+                      loading={busyId === guest.id}
+                      loadingText="Procesando..."
                       startIcon={<UndoRoundedIcon />}
                     >
                       Anular
-                    </Button>
+                    </LoadingButton>
                   </Box>
                 ))}
               </Stack>
@@ -562,9 +566,9 @@ const CheckIn = () => {
               </Typography>
 
               {loading && (
-                <Typography color="text.secondary">
-                  Cargando invitados...
-                </Typography>
+                <Stack spacing={1}>
+                  <CheckInRowSkeleton rows={6} />
+                </Stack>
               )}
 
               {!loading && filteredGuests.length === 0 && (
@@ -609,23 +613,25 @@ const CheckIn = () => {
                     </Box>
                     <ChipState state={getStringAttendance(guest)} />
                     {isGuestCheckedIn(guest) ? (
-                      <Button
+                      <LoadingButton
                         size="small"
                         color="inherit"
                         onClick={() => handleUndo(guest)}
-                        disabled={busyId === guest.id}
+                        loading={busyId === guest.id}
+                        loadingText="Procesando..."
                       >
                         Anular
-                      </Button>
+                      </LoadingButton>
                     ) : (
-                      <Button
+                      <LoadingButton
                         size="small"
                         variant="contained"
                         onClick={() => handleCheckIn(guest)}
-                        disabled={busyId === guest.id}
+                        loading={busyId === guest.id}
+                        loadingText="Confirmando..."
                       >
                         Registrar
-                      </Button>
+                      </LoadingButton>
                     )}
                   </Box>
                 ))}

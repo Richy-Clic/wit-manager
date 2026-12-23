@@ -6,6 +6,7 @@ import { toast, Toaster } from "sonner";
 import { StyleSonnar } from "../styles/index.js";
 
 import PageTitle from "../components/PageTitle.jsx";
+import LoadingButton from "../components/LoadingButton.jsx";
 
 
 export default function EditGuest() {
@@ -14,6 +15,7 @@ export default function EditGuest() {
   const navigate = useNavigate();
   const [originalGroupId, setOriginalGroupId] = useState({});
   const [changeMainGuest, setChangeMainGuest] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [guest, setGuest] = useState({});
   const mainGuestValue = 2;
 
@@ -68,6 +70,10 @@ export default function EditGuest() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (saving) return;
+
+    setSaving(true);
+
     try {
       // 1. create new group if the guest is changing to main guest
       let newGroupId = originalGroupId.group_id;
@@ -103,6 +109,8 @@ export default function EditGuest() {
       });
     } catch (error) {
       console.log("Ocurrió un error al editar", error);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -168,9 +176,14 @@ export default function EditGuest() {
                   Cancelar
                 </Button>
               </Link>
-              <Button type="submit" variant="contained" >
+              <LoadingButton
+                type="submit"
+                variant="contained"
+                loading={saving}
+                loadingText="Actualizando..."
+              >
                 Guardar
-              </Button>
+              </LoadingButton>
             </Box>
           </Grid>
         </Box>

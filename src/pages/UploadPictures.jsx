@@ -1,24 +1,33 @@
-import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { Box, Typography, Button, Paper } from "@mui/material";
+import { useEffect, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { Box, Button, Container, Paper, Typography } from "@mui/material";
+import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import { toast } from "sonner";
 import { useEvents } from "../hooks/useEvents.js";
-import LinearProgress from "../components/LinearProgress.jsx";
+import LoadingButton from "../components/LoadingButton.jsx";
+import PageTitle from "../components/PageTitle.jsx";
+import ImageUploadSkeleton from "../components/skeletons/ImageUploadSkeleton.jsx";
 
 import ImageUploader from "../components/ImageUploader";
 import getStoragePathFromUrl from "../utils/getStoragePathFromUrl.js";
 
 export default function UploadPictures() {
   const { event_id } = useParams();
-  const navigate = useNavigate();
 
   const [headerImage, setHeaderImage] = useState(null);
   const [galleryImages, setGalleryImages] = useState([]);
   const { images, getImages, uploadImages, deleteImagesFromStorage, deleteImagesFromDB, loadingImgages } = useEvents();
   const [deletedImages, setDeletedImages] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [imagesReady, setImagesReady] = useState(false);
+  const fetchStartedRef = useRef(false);
 
 
   const handleUpload = async () => {
+    if (saving) return;
+
+    setSaving(true);
+
     try {
       let didDelete = false;
       let didUpload = false;
@@ -69,14 +78,29 @@ export default function UploadPictures() {
     } catch (error) {
       console.error(error);
       toast.error("Error: " + error.message);
+    } finally {
+      setSaving(false);
     }
   };
   
   useEffect(() => {
     if (!event_id) return;
-    if (event_id) getImages(event_id);
 
+    fetchStartedRef.current = false;
+    setImagesReady(false);
+    getImages(event_id);
   }, [event_id, getImages]);
+
+  useEffect(() => {
+    if (loadingImgages) {
+      fetchStartedRef.current = true;
+      return;
+    }
+
+    if (fetchStartedRef.current) {
+      setImagesReady(true);
+    }
+  }, [loadingImgages]);
 
   useEffect(() => {
     if (!images) return;
@@ -89,62 +113,90 @@ export default function UploadPictures() {
     setGalleryImages(gallery ? gallery.map(url => `${url}?t=${timestamp}`) : []);
   }, [images]);
 
-  return (
-    <Box sx={{
-      maxWidth: 900,
-      mx: "auto",
-      mt: 1,
-    }}>
-      <Paper elevation={3} sx={{ borderRadius: 4, p: 4 }} >
-        <Typography variant="h5" fontWeight={600}>
-          Imágenes del Evento
-        </Typography>
+  const showSkeletons = !imagesReady;
 
-        <Typography variant="body2" color="text.secondary">
+  return (
+    <Container maxWidth="lg">
+      <Button
+        component={Link}
+        to="/events"
+        variant="text"
+        startIcon={<ArrowBackRoundedIcon />}
+        sx={{
+          textTransform: "none",
+          fontWeight: 600,
+          color: "text.secondary",
+          borderRadius: 2,
+          px: 1.5,
+          "&:hover": {
+            color: "text.primary",
+            bgcolor: "action.hover",
+          },
+        }}
+      >
+        Volver a mis eventos
+      </Button>
+
+      <Box mb={3}>
+        <PageTitle>Imágenes del Evento</PageTitle>
+        <Typography variant="body2" color="text.secondary" mt={0.5}>
           Agrega una portada y hasta 5 imágenes para la galería
         </Typography>
-        
-        {loadingImgages && <LinearProgress />}
+      </Box>
 
-        <Box mt={3}>
-          <ImageUploader
-            label="Imagen Encabezado"
-            files={headerImage}
-            setFiles={setHeaderImage}
-            type="header"
-          />
-        </Box>
+      <Paper
+        elevation={0}
+        sx={{
+          borderRadius: 3,
+          border: "1px solid",
+          borderColor: "divider",
+          p: { xs: 2.5, md: 4 },
+          bgcolor: "background.paper",
+        }}
+      >
+        {showSkeletons ? (
+          <ImageUploadSkeleton />
+        ) : (
+          <>
+            <ImageUploader
+              label="Imagen Encabezado"
+              files={headerImage}
+              setFiles={setHeaderImage}
+              type="header"
+              disabled={saving}
+            />
 
-        <Box mt={3}>
-          <ImageUploader
-            multiple
-            label="Galería de Fotos"
-            files={galleryImages}
-            setFiles={setGalleryImages}
-            type="gallery"
-            onRemove={(file) => {
-              if (typeof file === "string") {
-                const path = getStoragePathFromUrl(file);
-                setDeletedImages((prev) => [...prev, path]);
-              }
-            }}
-          />
-        </Box>
+            <Box mt={3}>
+              <ImageUploader
+                multiple
+                label="Galería de Fotos"
+                files={galleryImages}
+                setFiles={setGalleryImages}
+                type="gallery"
+                disabled={saving}
+                onRemove={(file) => {
+                  if (typeof file === "string") {
+                    const path = getStoragePathFromUrl(file);
+                    setDeletedImages((prev) => [...prev, path]);
+                  }
+                }}
+              />
+            </Box>
+          </>
+        )}
 
-        <Box mt={4} display="flex" justifyContent="space-between">
-          <Button color="error" onClick={() => navigate("/events")}>
-            Cancelar
-          </Button>
-
-          <Button
+        <Box mt={4} display="flex" justifyContent="flex-end">
+          <LoadingButton
             variant="contained"
             onClick={handleUpload}
-            disabled={loadingImgages}
+            loading={saving}
+            loadingText="Guardando..."
+            disabled={showSkeletons}
           >
-            {loadingImgages ? "Subiendo..." : "Guardar Imágenes"}
-          </Button>
+            Guardar Imágenes
+          </LoadingButton>
         </Box>
       </Paper>
-    </Box>
+    </Container>
   );
 }

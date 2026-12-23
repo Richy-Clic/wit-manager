@@ -15,9 +15,12 @@ export const getGuestActions = ({
     to: () => `/events/${eventId}/guest/${guest.id}`,
   },
   {
-    label: sending ? "Enviando..." : "Enviar WhatsApp",
+    label: "Enviar WhatsApp",
     icon: <WhatsAppIcon fontSize="small" />,
     onClick: handleSend,
+    loading: sending,
+    loadingText: "Enviando...",
+    disabled: sending,
   },
   { divider: true },
   {

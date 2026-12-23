@@ -7,12 +7,15 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import PageTitle from "../components/PageTitle.jsx";
+import LoadingButton from "../components/LoadingButton.jsx";
+import { withMinimumDuration } from "../utils/actionTiming.js";
 
 
 export default function NewGuestForm() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [groupid, setGroupId] = useState("");
+  const [saving, setSaving] = useState(false);
   const { event_id } = useParams();
   const { addGuest, getMainGuests, mainGuests, createGroup, getGuests} = useGuests();
 
@@ -21,25 +24,31 @@ export default function NewGuestForm() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    try {
-      let newGroupId = groupid;
-      let is_main = false;
-      
-      if (groupid === "new") {
-        let createdGroupId = await createGroup(event_id);
-        newGroupId = createdGroupId.id;
-        is_main = true;
-      }
+    if (saving) return;
 
-      await addGuest({
-        name,
-        phone,
-        group_id: newGroupId,
-        event_id,
-        is_main
+    setSaving(true);
+
+    try {
+      await withMinimumDuration(async () => {
+        let newGroupId = groupid;
+        let is_main = false;
+        
+        if (groupid === "new") {
+          let createdGroupId = await createGroup(event_id);
+          newGroupId = createdGroupId.id;
+          is_main = true;
+        }
+
+        await addGuest({
+          name,
+          phone,
+          group_id: newGroupId,
+          event_id,
+          is_main
+        });
+        
+        await getGuests();
       });
-      
-      await getGuests();
 
       navigate(`/events/${event_id}/guests`, {
         state: {
@@ -49,6 +58,8 @@ export default function NewGuestForm() {
       });
     } catch (error) {
       toast.error("Error al crear el invitado: " + error.message);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -114,9 +125,14 @@ export default function NewGuestForm() {
                   Cancelar
                 </Button>
               </Link>
-              <Button type="submit" variant="contained">
+              <LoadingButton
+                type="submit"
+                variant="contained"
+                loading={saving}
+                loadingText="Creando..."
+              >
                 Guardar
-              </Button>
+              </LoadingButton>
             </Box>
           </Grid>
         </Box>

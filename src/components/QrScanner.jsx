@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Html5Qrcode } from "html5-qrcode";
 
-import { Box, Button, Typography } from "@mui/material";
+import { Box, Typography } from "@mui/material";
+import LoadingButton from "./LoadingButton.jsx";
 import CameraAltOutlinedIcon from "@mui/icons-material/CameraAltOutlined";
 import VideocamOffOutlinedIcon from "@mui/icons-material/VideocamOffOutlined";
 import QrCode2RoundedIcon from "@mui/icons-material/QrCode2Rounded";
@@ -14,6 +15,7 @@ const QrScanner = ({ active, onScan }) => {
   const onScanRef = useRef(onScan);
   const lastScanRef = useRef({ value: "", at: 0 });
   const [starting, setStarting] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
 
@@ -21,7 +23,9 @@ const QrScanner = ({ active, onScan }) => {
     onScanRef.current = onScan;
   }, [onScan]);
 
-  const stopScanner = async () => {
+  const stopScanner = useCallback(async () => {
+    if (stopping) return;
+
     const scanner = scannerRef.current;
     scannerRef.current = null;
 
@@ -29,6 +33,8 @@ const QrScanner = ({ active, onScan }) => {
       setRunning(false);
       return;
     }
+
+    setStopping(true);
 
     try {
       if (scanner.isScanning) {
@@ -38,9 +44,10 @@ const QrScanner = ({ active, onScan }) => {
     } catch (err) {
       console.error("Error al detener el escáner:", err);
     } finally {
+      setStopping(false);
       setRunning(false);
     }
-  };
+  }, [stopping]);
 
   const startScanner = () => {
     if (scannerRef.current || starting || running) return;
@@ -162,22 +169,26 @@ const QrScanner = ({ active, onScan }) => {
 
       <Box mt={2} display="flex" justifyContent="center">
         {running ? (
-          <Button
+          <LoadingButton
             variant="outlined"
             startIcon={<VideocamOffOutlinedIcon />}
             onClick={stopScanner}
+            loading={stopping}
+            loadingText="Procesando..."
           >
             Detener cámara
-          </Button>
+          </LoadingButton>
         ) : (
-          <Button
+          <LoadingButton
             variant="contained"
             startIcon={<CameraAltOutlinedIcon />}
             onClick={startScanner}
-            disabled={starting || !active}
+            loading={starting}
+            loadingText="Procesando..."
+            disabled={!active}
           >
-            {starting ? "Activando..." : "Activar cámara"}
-          </Button>
+            Activar cámara
+          </LoadingButton>
         )}
       </Box>
 

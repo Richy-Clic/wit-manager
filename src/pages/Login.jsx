@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 
 import {
   Box,
-  Button,
   CircularProgress,
   Container,
   CssBaseline,
@@ -19,6 +18,7 @@ import { Visibility, VisibilityOff } from "@mui/icons-material";
 import { toast } from "sonner";
 
 import supabase from "../lib/supabaseClient";
+import LoadingButton from "../components/LoadingButton.jsx";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -262,12 +262,13 @@ export default function Login() {
                   </Link>
                 </Box>
 
-                <Button
+                <LoadingButton
                   type="submit"
                   fullWidth
                   variant="contained"
                   size="large"
-                  disabled={loading}
+                  loading={loading}
+                  loadingText="Ingresando..."
                   sx={{
                     mt: 3,
                     mb: 2,
@@ -278,15 +279,8 @@ export default function Login() {
                     fontSize: "1rem",
                   }}
                 >
-                  {loading ? (
-                    <CircularProgress
-                      size={24}
-                      color="inherit"
-                    />
-                  ) : (
-                    "Ingresar al panel"
-                  )}
-                </Button>
+                  Ingresar al panel
+                </LoadingButton>
               </Box>
             </Box>
           </Paper>

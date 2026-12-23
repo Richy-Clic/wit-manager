@@ -18,6 +18,8 @@ import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
 
 import LinearProgress from "../components/LinearProgress.jsx";
 import PageTitle from "../components/PageTitle.jsx";
+import LoadingButton from "../components/LoadingButton.jsx";
+import { withMinimumDuration } from "../utils/actionTiming.js";
 
 const AddGuestsList = () => {
   const { importGuestsFromCSV, loading } = useGuests();
@@ -28,28 +30,35 @@ const AddGuestsList = () => {
     status: false,
     file: null,
   });
+  const [importing, setImporting] = useState(false);
 
   const handleFileChange = (e) => {
     setfile({ status: true, file: e.target.files[0] });
   };
 
   const handleUpload = async () => {
+    if (importing) return;
+
     try {
       if (!file?.file) {
         toast.warning("Por favor selecciona un archivo antes de cargar");
         return;
       }
 
-      const csvData = await parseCSV(file.file);
+      setImporting(true);
 
-      const normalizedGuests = csvData.map((g) => ({
-        n: Number(g.n),
-        nombre: String(g.nombre || "").trim(),
-        telefono: String(g.telefono || "").trim(),
-        pareja: g.pareja ? Number(g.pareja) : null
-      }));
+      await withMinimumDuration(async () => {
+        const csvData = await parseCSV(file.file);
 
-      await importGuestsFromCSV(normalizedGuests);
+        const normalizedGuests = csvData.map((g) => ({
+          n: Number(g.n),
+          nombre: String(g.nombre || "").trim(),
+          telefono: String(g.telefono || "").trim(),
+          pareja: g.pareja ? Number(g.pareja) : null
+        }));
+
+        await importGuestsFromCSV(normalizedGuests);
+      });
 
       navigate(`/events/${event_id}/guests`, {
         state: {
@@ -61,6 +70,8 @@ const AddGuestsList = () => {
     } catch (error) {
       console.error("Error al cargar archivo:", error);
       toast.error("Error al procesar el archivo");
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -150,7 +161,7 @@ const AddGuestsList = () => {
                 component="label"
                 variant="contained"
                 startIcon={<CloudUploadIcon />}
-                disabled={loading}
+                disabled={loading || importing}
               >
                 Seleccionar archivo
                 <VisuallyHiddenInput type="file" onChange={handleFileChange} />
@@ -184,18 +195,20 @@ const AddGuestsList = () => {
             {/* 🔘 Actions */}
             <Box display="flex" justifyContent="flex-end" gap={2}>
               <Link to={`/events/${event_id}/guests`}>
-                <Button disabled={loading}>
+                <Button disabled={loading || importing}>
                   Cancelar
                 </Button>
               </Link>
 
-              <Button
+              <LoadingButton
                 variant="contained"
                 onClick={handleUpload}
+                loading={importing}
+                loadingText="Procesando..."
                 disabled={loading}
               >
-                {loading ? "Cargando..." : "Importar"}
-              </Button>
+                Importar
+              </LoadingButton>
             </Box>
 
           </Stack>

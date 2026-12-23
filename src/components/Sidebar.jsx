@@ -68,6 +68,7 @@ function Sidebar() {
   const { mode, toggleTheme } = useContext(ThemeContext);
 
   const [anchorElUser, setAnchorElUser] = useState(null);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const isActive = (path) =>
     location.pathname === path ||
@@ -92,15 +93,23 @@ function Sidebar() {
   };
 
   const handleLogout = async () => {
-    const { error } = await supabase.auth.signOut();
+    if (loggingOut) return;
 
-    if (error) {
-      console.error("Error al cerrar sesión:", error);
-      return;
+    setLoggingOut(true);
+
+    try {
+      const { error } = await supabase.auth.signOut();
+
+      if (error) {
+        console.error("Error al cerrar sesión:", error);
+        return;
+      }
+
+      handleCloseUserMenu();
+      navigate("/", { replace: true });
+    } finally {
+      setLoggingOut(false);
     }
-
-    handleCloseUserMenu();
-    navigate("/", { replace: true });
   };
 
   const userMenu = (
@@ -140,6 +149,7 @@ function Sidebar() {
 
       <MenuItem
         onClick={handleLogout}
+        disabled={loggingOut}
         sx={{ color: "error.main" }}
       >
         <ListItemIcon>
@@ -148,7 +158,7 @@ function Sidebar() {
             color="error"
           />
         </ListItemIcon>
-        Cerrar sesión
+        {loggingOut ? "Cerrando..." : "Cerrar sesión"}
       </MenuItem>
     </Menu>
   );

@@ -44,9 +44,21 @@ import renderDateChip from "../utils/renderDateChip.jsx";
 import RowActions from "./RowActions.jsx";
 import AlertConfirm from "./modales/AlertConfirm.jsx";
 import ChipState from "./ChipState.jsx";
+import MotionCollapse from "./motion/MotionCollapse.jsx";
+import EventCardSkeleton from "./skeletons/EventCardSkeleton.jsx";
 
 const EventsCards = ({ search }) => {
-  const { events, loading } = useEvents();
+  const {
+    events,
+    loadingEvents,
+    selectedEventId,
+    setSelectedEventId,
+    showEventDetails: showDetails,
+    setShowEventDetails: setShowDetails,
+    enteringEventIds = [],
+    exitingEventIds = [],
+    clearEnteringEventIds,
+  } = useEvents();
 
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
@@ -56,9 +68,12 @@ const EventsCards = ({ search }) => {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(6);
 
-  const [selectedEvent, setSelectedEvent] = useState(null);
-  const [showDetails, setShowDetails] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
+
+  const selectedEvent = useMemo(() => {
+    if (!selectedEventId || !events) return null;
+    return events.find((event) => event.id === selectedEventId) || null;
+  }, [events, selectedEventId]);
 
   const [eventToDelete, setEventToDelete] = useState(null);
   const [openModal, setOpenModal] = useState(false);
@@ -99,15 +114,37 @@ const EventsCards = ({ search }) => {
   }, [debouncedSearch]);
 
   useEffect(() => {
+    if (!enteringEventIds.length) return;
+    setPage(0);
+  }, [enteringEventIds]);
+
+  useEffect(() => {
+    if (!enteringEventIds.length || !clearEnteringEventIds) return undefined;
+
+    const timeoutId = window.setTimeout(() => {
+      clearEnteringEventIds();
+    }, 900);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [enteringEventIds, clearEnteringEventIds]);
+
+  useEffect(() => {
     if (
-      selectedEvent &&
-      !filteredEvents.some((event) => event.id === selectedEvent.id)
+      selectedEventId &&
+      events &&
+      !filteredEvents.some((event) => event.id === selectedEventId)
     ) {
-      setSelectedEvent(null);
+      setSelectedEventId(null);
       setShowDetails(false);
       setIsClosing(false);
     }
-  }, [filteredEvents, selectedEvent]);
+  }, [
+    events,
+    filteredEvents,
+    selectedEventId,
+    setSelectedEventId,
+    setShowDetails,
+  ]);
 
   // --------------------------------------------------
   // Helpers
@@ -153,7 +190,7 @@ const EventsCards = ({ search }) => {
   // --------------------------------------------------
 
   const openEvent = (event) => {
-    setSelectedEvent(event);
+    setSelectedEventId(event.id);
     setIsClosing(false);
     setShowDetails(true);
   };
@@ -182,7 +219,7 @@ const EventsCards = ({ search }) => {
     // En móvil, una vez terminada la animación,
     // limpiamos la selección y regresamos a la lista.
     if (isMobile) {
-      setSelectedEvent(null);
+      setSelectedEventId(null);
     }
   };
 
@@ -476,205 +513,152 @@ const EventsCards = ({ search }) => {
           borderColor: "divider",
           overflow: "hidden",
           backgroundColor: "background.paper",
+          containerType: "inline-size",
         }}
       >
         {/* Encabezado */}
+        <Box sx={{ p: { xs: 2, sm: 2.5 } }}>
+          <Tooltip title="Regresar a mis eventos">
+            <Button
+              onClick={closeDetails}
+              aria-label="Volver a mis eventos"
+              color="inherit"
+              startIcon={
+                <ArrowBackIosNewRoundedIcon sx={{ fontSize: 16 }} />
+              }
+              disabled={isClosing}
+              sx={{
+                color: "text.secondary",
+                textTransform: "none",
+                fontWeight: 500,
+                fontSize: "0.875rem",
+                px: 1,
+                py: 0.75,
+                ml: -1,
+                borderRadius: 2,
+                "&:hover": {
+                  color: "primary.main",
+                  backgroundColor: "action.hover",
+                },
+              }}
+            >
+              Volver a mis eventos
+            </Button>
+          </Tooltip>
+
+          <Box
+            sx={{
+              mt: 1,
+              display: "flex",
+              alignItems: "flex-start",
+              justifyContent: "space-between",
+              gap: 1.5,
+            }}
+          >
+            <Box minWidth={0} flex={1}>
+              <Typography variant="h6" fontWeight={700}>
+                {event.title_event || getEventName(event)}
+              </Typography>
+
+              <Typography variant="body2" color="text.secondary">
+                {getEventName(event)}
+              </Typography>
+            </Box>
+
+            <Button
+              component={Link}
+              to={`/events/${event.id}`}
+              variant="contained"
+              startIcon={<EditOutlinedIcon />}
+              size="small"
+              sx={{
+                borderRadius: 2,
+                px: { xs: 1.5, sm: 2 },
+                fontWeight: 600,
+                textTransform: "none",
+                boxShadow: "none",
+                flexShrink: 0,
+                mt: 0.25,
+              }}
+            >
+              {isMobile ? "Editar" : "Editar evento"}
+            </Button>
+          </Box>
+        </Box>
+
+        <Divider />
+
+        {/* Navegación del evento */}
         <Box
           sx={{
-            p: 2.5,
-            display: "flex",
-            alignItems: "flex-start",
-            justifyContent: "space-between",
-            gap: 2,
+            display: "grid",
+            gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+            borderBottom: "1px solid",
+            borderColor: "divider",
           }}
         >
-          <Box minWidth={0}>
-            <Tooltip title="Regresar a mis eventos">
+          {[
+            {
+              label: "Invitados",
+              icon: <PeopleAltOutlinedIcon fontSize="small" />,
+              to: `/events/${event.id}/guests`,
+            },
+            {
+              label: "Check-in",
+              icon: <QrCodeScannerOutlinedIcon fontSize="small" />,
+              to: `/events/${event.id}/checkin`,
+            },
+            {
+              label: "Imágenes",
+              icon: <PhotoLibraryOutlinedIcon fontSize="small" />,
+              to: `/events/${event.id}/pictures`,
+            },
+            {
+              label: "Vista",
+              icon: <VisibilityOutlinedIcon fontSize="small" />,
+              href: `https://app.witinvitaciones.com/${event.id}/`,
+            },
+          ].map((item) => (
+            <Tooltip key={item.label} title={item.label}>
               <Button
-                onClick={closeDetails}
-                aria-label="Volver a mis eventos"
+                component={item.href ? "a" : Link}
+                to={item.to}
+                href={item.href}
+                target={item.href ? "_blank" : undefined}
+                rel={item.href ? "noopener noreferrer" : undefined}
+                aria-label={item.label}
                 color="inherit"
-                startIcon={
-                  <ArrowBackIosNewRoundedIcon sx={{ fontSize: 16 }} />
-                }
-                disabled={isClosing}
                 sx={{
+                  minWidth: 0,
+                  width: "100%",
+                  borderRadius: 0,
                   color: "text.secondary",
-                  textTransform: "none",
                   fontWeight: 500,
-                  fontSize: "0.875rem",
-                  px: 1,
-                  py: 0.75,
-                  ml: -1,
-                  borderRadius: 2,
+                  textTransform: "none",
+                  flexDirection: "column",
+                  gap: 0.5,
+                  px: 0.5,
+                  py: 1.25,
+                  fontSize: "0.7rem",
+                  lineHeight: 1.2,
+                  "@container (min-width: 560px)": {
+                    flexDirection: "row",
+                    gap: 1,
+                    py: 1.5,
+                    fontSize: "0.875rem",
+                  },
                   "&:hover": {
                     color: "primary.main",
                     backgroundColor: "action.hover",
                   },
                 }}
               >
-                Volver a mis eventos
+                {item.icon}
+                {item.label}
               </Button>
             </Tooltip>
-
-            <Typography variant="h6" fontWeight={700} mt={1}>
-              {event.title_event || getEventName(event)}
-            </Typography>
-
-            <Typography variant="body2" color="text.secondary">
-              {getEventName(event)}
-            </Typography>
-          </Box>
+          ))}
         </Box>
-
-        <Divider />
-
-        {/* Navegación y acciones */}
-        <Box
-  sx={{
-    px: { xs: 1, sm: 2 },
-    py: 1,
-    display: "flex",
-    alignItems: "center",
-    gap: { xs: 0.5, sm: 1 },
-    borderBottom: "1px solid",
-    borderColor: "divider",
-  }}
->
-  <Button
-    component={Link}
-    to={`/events/${event.id}/guests`}
-    color="inherit"
-    startIcon={<PeopleAltOutlinedIcon />}
-    size="small"
-    sx={{
-      borderRadius: 0,
-      color: "text.secondary",
-      fontWeight: 500,
-      textTransform: "none",
-      px: { xs: 1, sm: 1.5 },
-      py: 1.5,
-      minWidth: { xs: 40, sm: "auto" },
-      "& .MuiButton-startIcon": {
-        mr: { xs: 0, sm: 1 },
-      },
-      "&:hover": {
-        color: "primary.main",
-        backgroundColor: "action.hover",
-      },
-    }}
-  >
-    {!isMobile && "Invitados"}
-  </Button>
-
-  <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
-
-  <Button
-    component={Link}
-    to={`/events/${event.id}/checkin`}
-    color="inherit"
-    startIcon={<QrCodeScannerOutlinedIcon />}
-    size="small"
-    sx={{
-      borderRadius: 0,
-      color: "text.secondary",
-      fontWeight: 500,
-      textTransform: "none",
-      px: { xs: 1, sm: 1.5 },
-      py: 1.5,
-      minWidth: { xs: 40, sm: "auto" },
-      "& .MuiButton-startIcon": {
-        mr: { xs: 0, sm: 1 },
-      },
-      "&:hover": {
-        color: "primary.main",
-        backgroundColor: "action.hover",
-      },
-    }}
-  >
-    {!isMobile && "Check-in"}
-  </Button>
-
-  <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
-
-  <Button
-    component={Link}
-    to={`/events/${event.id}/pictures`}
-    color="inherit"
-    startIcon={<PhotoLibraryOutlinedIcon />}
-    size="small"
-    sx={{
-      borderRadius: 0,
-      color: "text.secondary",
-      fontWeight: 500,
-      textTransform: "none",
-      px: { xs: 1, sm: 1.5 },
-      py: 1.5,
-      minWidth: { xs: 40, sm: "auto" },
-      "& .MuiButton-startIcon": {
-        mr: { xs: 0, sm: 1 },
-      },
-      "&:hover": {
-        color: "primary.main",
-        backgroundColor: "action.hover",
-      },
-    }}
-  >
-    {!isMobile && "Imágenes"}
-  </Button>
-
-  <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
-
-  <Button
-    component="a"
-    href={`https://app.witinvitaciones.com/${event.id}/`}
-    target="_blank"
-    rel="noopener noreferrer"
-    color="inherit"
-    startIcon={<VisibilityOutlinedIcon />}
-    size="small"
-    sx={{
-      borderRadius: 0,
-      color: "text.secondary",
-      fontWeight: 500,
-      textTransform: "none",
-      px: { xs: 1, sm: 1.5 },
-      py: 1.5,
-      minWidth: { xs: 40, sm: "auto" },
-      "& .MuiButton-startIcon": {
-        mr: { xs: 0, sm: 1 },
-      },
-      "&:hover": {
-        color: "primary.main",
-        backgroundColor: "action.hover",
-      },
-    }}
-  >
-    {!isMobile && "Vista"}
-  </Button>
-
-  <Box sx={{ flexGrow: 1 }} />
-
-  <Button
-    component={Link}
-    to={`/events/${event.id}`}
-    variant="contained"
-    startIcon={<EditOutlinedIcon />}
-    size="small"
-    sx={{
-      borderRadius: 2,
-      px: { xs: 1.5, sm: 2 },
-      fontWeight: 600,
-      textTransform: "none",
-      boxShadow: "none",
-      flexShrink: 0,
-    }}
-  >
-    Editar evento
-  </Button>
-</Box>
-
-        <Divider />
 
         {/* Información */}
         <Box sx={{ p: 2.5 }}>
@@ -821,17 +805,19 @@ const EventsCards = ({ search }) => {
   // Estados de carga y vacíos
   // --------------------------------------------------
 
-  if (loading) {
+  if (loadingEvents && events == null) {
     return (
-      <Box py={5} textAlign="center">
-        <Typography color="text.secondary">
-          Cargando tus eventos...
-        </Typography>
-      </Box>
+      <Grid container spacing={2}>
+        {Array.from({ length: rowsPerPage }).map((_, index) => (
+          <Grid item xs={12} sm={6} md={4} key={index}>
+            <EventCardSkeleton />
+          </Grid>
+        ))}
+      </Grid>
     );
   }
 
-  if (!events || events.length === 0) {
+  if ((!events || events.length === 0) && exitingEventIds.length === 0) {
     return (
       <Paper
         elevation={0}
@@ -890,16 +876,27 @@ const EventsCards = ({ search }) => {
             }}
           >
             <Grid container spacing={2}>
-              {paginatedEvents.map((event) => (
-                <Grid
-                  item
-                  xs={12}
-                  md={showDetailPanel ? 12 : 4}
-                  key={event.id}
-                >
-                  {renderEventCard(event)}
-                </Grid>
-              ))}
+              {paginatedEvents.map((event, index) => {
+                const entering = enteringEventIds.includes(event.id);
+                const exiting = exitingEventIds.includes(event.id);
+
+                return (
+                  <Grid
+                    item
+                    xs={12}
+                    md={showDetailPanel ? 12 : 4}
+                    key={event.id}
+                  >
+                    <MotionCollapse
+                      entering={entering}
+                      exiting={exiting}
+                      delay={entering ? Math.min(index, 5) * 50 : 0}
+                    >
+                      {renderEventCard(event)}
+                    </MotionCollapse>
+                  </Grid>
+                );
+              })}
             </Grid>
 
             <TablePagination

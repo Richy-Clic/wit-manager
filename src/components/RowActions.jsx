@@ -7,12 +7,13 @@ import {
   MenuItem,
   ListItemIcon,
   ListItemText,
-  Divider
+  Divider,
+  CircularProgress
 } from "@mui/material";
 import { Link } from "react-router-dom";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 
-export default function RowActions({ row, actions = [] }) {
+export default function RowActions({ row, actions = [], loading = false }) {
   const [anchorEl, setAnchorEl] = useState(null);
   const open = Boolean(anchorEl);
 
@@ -30,6 +31,8 @@ export default function RowActions({ row, actions = [] }) {
       <IconButton
         size="small"
         onClick={handleOpen}
+        disabled={loading}
+        aria-busy={loading || undefined}
         sx={{
           opacity: 0.6,
           "&:hover": {
@@ -38,7 +41,11 @@ export default function RowActions({ row, actions = [] }) {
           }
         }}
       >
-        <MoreVertIcon fontSize="small" />
+        {loading ? (
+          <CircularProgress size={16} thickness={5} color="inherit" />
+        ) : (
+          <MoreVertIcon fontSize="small" />
+        )}
       </IconButton>
 
       <Menu
@@ -89,17 +96,27 @@ export default function RowActions({ row, actions = [] }) {
           return (
             <MenuItem
               key={index}
+              disabled={action.disabled || action.loading}
               onClick={(e) => {
                 e.stopPropagation();
+                if (action.loading || action.disabled) return;
                 action.onClick?.(row);
                 handleClose();
               }}
               sx={getDangerStyles(action)}
             >
-              {action.icon && (
-                <ListItemIcon>{action.icon}</ListItemIcon>
+              {action.loading ? (
+                <ListItemIcon>
+                  <CircularProgress size={16} thickness={5} color="inherit" />
+                </ListItemIcon>
+              ) : (
+                action.icon && (
+                  <ListItemIcon>{action.icon}</ListItemIcon>
+                )
               )}
-              <ListItemText>{action.label}</ListItemText>
+              <ListItemText>
+                {action.loading ? action.loadingText || action.label : action.label}
+              </ListItemText>
             </MenuItem>
           );
         })}
@@ -141,7 +158,11 @@ RowActions.propTypes = {
       ]),
       onClick: PropTypes.func,
       danger: PropTypes.bool,
-      divider: PropTypes.bool
+      divider: PropTypes.bool,
+      disabled: PropTypes.bool,
+      loading: PropTypes.bool,
+      loadingText: PropTypes.string
     })
-  )
+  ),
+  loading: PropTypes.bool
 };

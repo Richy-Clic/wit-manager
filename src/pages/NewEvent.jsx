@@ -16,6 +16,8 @@ import { useEvents } from "../hooks/useEvents.js";
 import { toast } from "sonner";
 import dayjs from "dayjs";
 import PageTitle from "../components/PageTitle.jsx";
+import LoadingButton from "../components/LoadingButton.jsx";
+import { withMinimumDuration } from "../utils/actionTiming.js";
 import PlacesAutocompleteInput from "../components/PlacesAutocompleteInput.jsx";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
@@ -221,7 +223,7 @@ export default function NewEvent() {
         ),
       };
 
-      await createEvent(payload);
+      await withMinimumDuration(() => createEvent(payload));
 
       navigate("/events", {
         state: {
@@ -847,20 +849,19 @@ Hombres: traje y corbata`}
 
             )}
 
-            <Button
+            <LoadingButton
               variant="contained"
               size="small"
               onClick={handleNext}
-              disabled={submitting}
+              loading={submitting}
+              loadingText="Creando..."
               sx={styles.button}
               endIcon={<ArrowForwardRounded />}
             >
-              {submitting
-                ? "Guardando..."
-                : activeStep === steps.length - 1
-                  ? "Crear evento"
-                  : "Siguiente paso"}
-            </Button>
+              {activeStep === steps.length - 1
+                ? "Crear evento"
+                : "Siguiente paso"}
+            </LoadingButton>
           </Stack>
         </Box>
       </Paper>

@@ -7,7 +7,6 @@ import {
   Checkbox,
   Divider,
   Paper,
-  Skeleton,
   Table,
   TableBody,
   TableContainer,
@@ -24,7 +23,10 @@ import { sendWhatsAppInvite } from "../services/whatsappService.js";
 import { getCurrentUser } from "../services/getCurrentUser.js";
 
 import DeleteGuestConfirm from "./modales/DeleteGuestConfirm.jsx";
-import SkeletonTable from "./skeletons/STable.jsx";
+import {
+  GuestMobileSkeleton,
+  GuestTableSkeleton,
+} from "./skeletons/GuestRowSkeleton.jsx";
 import GuestRow from "./tables/GuestRow.jsx";
 import TableHeader from "./tables/TableHeader.jsx";
 import { DeleteTableSection } from "./DeleteTableSection.jsx";
@@ -35,6 +37,8 @@ import { guestColumns } from "../utils/columns.js";
 import { getStringAttendance } from "../utils/guestUtils.js";
 import { getGuestActions } from "../constants/guestActions.jsx";
 import { useEvents } from "../hooks/useEvents.js";
+import { useGuests } from "../hooks/useGuests.js";
+import MotionCollapse from "./motion/MotionCollapse.jsx";
 
 const GuestsTable = ({
   guests,
@@ -49,6 +53,11 @@ const GuestsTable = ({
 
   const { event_id } = useParams();
   const { events } = useEvents();
+  const {
+    enteringGuestIds = [],
+    exitingGuestIds = [],
+    clearEnteringGuestIds,
+  } = useGuests();
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -433,11 +442,33 @@ const GuestsTable = ({
     page * rowsPerPage + rowsPerPage
   );
 
+  useEffect(() => {
+    if (!enteringGuestIds.length) return;
+
+    const enteringIndex = filteredGuests.findIndex((guest) =>
+      enteringGuestIds.includes(guest.id)
+    );
+
+    if (enteringIndex >= 0) {
+      setPage(Math.floor(enteringIndex / rowsPerPage));
+    }
+  }, [enteringGuestIds, filteredGuests, rowsPerPage]);
+
+  useEffect(() => {
+    if (!enteringGuestIds.length || !clearEnteringGuestIds) return undefined;
+
+    const timeoutId = window.setTimeout(() => {
+      clearEnteringGuestIds();
+    }, 900);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [enteringGuestIds, clearEnteringGuestIds]);
+
   // --------------------------------------------------
   // ESTADOS VACÍOS
   // --------------------------------------------------
 
-  if (!loading && (!guests || guests.length === 0)) {
+  if (!loading && (!guests || guests.length === 0) && exitingGuestIds.length === 0) {
     return (
       <Paper
         elevation={0}
@@ -531,6 +562,7 @@ const GuestsTable = ({
               stickyHeader
               size="medium"
               aria-label="Lista de invitados"
+              sx={{ tableLayout: "fixed" }}
             >
               <TableHeader
                 isAllSelected={isAllSelected}
@@ -541,7 +573,7 @@ const GuestsTable = ({
 
               <TableBody>
                 {loading ? (
-                  <SkeletonTable rows={rowsPerPage} />
+                  <GuestTableSkeleton rows={rowsPerPage} />
                 ) : (
                   visibleGuests.map((guest, index) => (
                     <GuestRow
@@ -559,6 +591,13 @@ const GuestsTable = ({
                       sending={sendingGuestIds.includes(
                         guest.id
                       )}
+                      entering={enteringGuestIds.includes(guest.id)}
+                      exiting={exitingGuestIds.includes(guest.id)}
+                      delay={
+                        enteringGuestIds.includes(guest.id)
+                          ? Math.min(index, 7) * 45
+                          : 0
+                      }
                     />
                   ))
                 )}
@@ -615,40 +654,12 @@ const GuestsTable = ({
           <Divider />
 
           {loading ? (
-            <Box>
-              {Array.from({
-                length: rowsPerPage,
-              }).map((_, index) => (
-                <Box
-                  key={index}
-                  display="flex"
-                  alignItems="center"
-                  gap={1.5}
-                  px={1.5}
-                  py={1.25}
-                >
-                  <Skeleton
-                    variant="circular"
-                    width={40}
-                    height={40}
-                  />
-
-                  <Box flex={1}>
-                    <Skeleton
-                      variant="text"
-                      width="65%"
-                    />
-                    <Skeleton
-                      variant="text"
-                      width="35%"
-                    />
-                  </Box>
-                </Box>
-              ))}
-            </Box>
+            <GuestMobileSkeleton rows={rowsPerPage} />
           ) : (
-            visibleGuests.map((guest) => {
+            visibleGuests.map((guest, index) => {
               const attendance = getStringAttendance(guest);
+              const entering = enteringGuestIds.includes(guest.id);
+              const exiting = exitingGuestIds.includes(guest.id);
 
               const actions = getGuestActions({
                 guest,
@@ -668,45 +679,58 @@ const GuestsTable = ({
               );
 
               return (
-                <Box key={guest.id}>
+                <MotionCollapse
+                  key={guest.id}
+                  entering={entering}
+                  exiting={exiting}
+                  delay={entering ? Math.min(index, 7) * 45 : 0}
+                >
                   <Box
-                    display="flex"
-                    alignItems="center"
-                    gap={1}
-                    px={1.5}
-                    py={1.25}
+                    sx={{
+                      bgcolor: entering ? "action.hover" : "transparent",
+                      transition: "background-color .42s ease",
+                    }}
                   >
-                    <Checkbox
-                      size="small"
-                      checked={selected.includes(guest.id)}
-                      onChange={() =>
-                        handleSelectRow(guest.id)
-                      }
-                      disabled={sending}
-                    />
+                    <Box
+                      display="flex"
+                      alignItems="center"
+                      gap={1}
+                      px={1.5}
+                      py={1.25}
+                    >
+                      <Checkbox
+                        size="small"
+                        checked={selected.includes(guest.id)}
+                        onChange={() =>
+                          handleSelectRow(guest.id)
+                        }
+                        disabled={sending || exiting}
+                      />
 
-                    <Box flex={1} minWidth={0}>
-                      <Typography
-                        variant="body2"
-                        fontWeight={600}
-                        noWrap
-                      >
-                        {guest.name}
-                      </Typography>
+                      <Box flex={1} minWidth={0}>
+                        <Typography
+                          variant="body2"
+                          fontWeight={600}
+                          noWrap
+                        >
+                          {guest.name}
+                        </Typography>
 
-                      <Box mt={0.5}>
-                        <ChipState state={attendance} />
+                        <Box mt={0.5}>
+                          <ChipState state={attendance} />
+                        </Box>
                       </Box>
+
+                      <RowActions
+                        row={guest}
+                        actions={actions}
+                        loading={sendingGuestIds.includes(guest.id)}
+                      />
                     </Box>
 
-                    <RowActions
-                      row={guest}
-                      actions={actions}
-                    />
+                    <Divider />
                   </Box>
-
-                  <Divider />
-                </Box>
+                </MotionCollapse>
               );
             })
           )}

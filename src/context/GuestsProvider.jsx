@@ -1,8 +1,10 @@
 // src/context/GuestsProvider.jsx
-import { createContext, useState, useEffect, useCallback } from "react";
+import { createContext, useState, useEffect, useCallback, useRef } from "react";
 import { useParams } from "react-router-dom";
 import supabase from "../lib/supabaseClient";
 import PropTypes from "prop-types";
+import { LIST_MOTION_MS } from "../utils/actionTiming.js";
+import { mergeItemsWithExiting } from "../utils/listMotion.js";
 
 export const GuestsContext = createContext();
 
@@ -10,13 +12,85 @@ export const GuestsProvider = ({ children }) => {
   const [guests, setGuests] = useState(null);
   const [mainGuests, setMainGuests] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [enteringGuestIds, setEnteringGuestIds] = useState([]);
+  const [exitingGuestIds, setExitingGuestIds] = useState([]);
   const { event_id } = useParams();
+  const guestsRef = useRef(guests);
+  const exitingGuestsRef = useRef([]);
+  const hasLoadedGuestsRef = useRef(false);
+  const motionTimeoutsRef = useRef([]);
 
+  useEffect(() => {
+    guestsRef.current = guests;
+  }, [guests]);
+
+  useEffect(() => {
+    const timeoutsRef = motionTimeoutsRef;
+    return () => {
+      timeoutsRef.current.forEach((timeoutId) => {
+        window.clearTimeout(timeoutId);
+      });
+    };
+  }, []);
+
+  const scheduleMotionClear = (callback, delay = LIST_MOTION_MS) => {
+    const timeoutId = window.setTimeout(callback, delay);
+    motionTimeoutsRef.current.push(timeoutId);
+  };
+
+  const markGuestsEntering = (ids) => {
+    const nextIds = ids.filter(Boolean);
+    if (!nextIds.length) return;
+
+    setEnteringGuestIds(nextIds);
+  };
+
+  const clearEnteringGuestIds = () => {
+    setEnteringGuestIds([]);
+  };
+
+  const holdGuestsForExit = (ids) => {
+    const uniqueIds = [...new Set(ids.filter(Boolean))];
+    if (!uniqueIds.length) return;
+
+    const snapshots = (guestsRef.current || []).filter((guest) =>
+      uniqueIds.includes(guest.id)
+    );
+
+    exitingGuestsRef.current = [
+      ...exitingGuestsRef.current.filter(
+        (guest) => !uniqueIds.includes(guest.id)
+      ),
+      ...snapshots,
+    ];
+  };
+
+  const playGuestsExit = (ids) => {
+    const uniqueIds = [...new Set(ids.filter(Boolean))];
+    if (!uniqueIds.length) return;
+
+    holdGuestsForExit(uniqueIds);
+    setExitingGuestIds((prev) => [...new Set([...prev, ...uniqueIds])]);
+
+    scheduleMotionClear(() => {
+      setGuests((prev) =>
+        (prev || []).filter((guest) => !uniqueIds.includes(guest.id))
+      );
+      exitingGuestsRef.current = exitingGuestsRef.current.filter(
+        (guest) => !uniqueIds.includes(guest.id)
+      );
+      setExitingGuestIds((prev) =>
+        prev.filter((id) => !uniqueIds.includes(id))
+      );
+    });
+  };
 
   const getGuests = useCallback(async () => {
   if (!event_id) throw new Error("No se proporcionó event_id");
 
-  setLoading(true);
+  if (!hasLoadedGuestsRef.current) {
+    setLoading(true);
+  }
 
   try {
     const { data, error } = await supabase
@@ -45,12 +119,17 @@ export const GuestsProvider = ({ children }) => {
         
     if (error) throw error;
 
-    setGuests(data);
+    setGuests((prev) =>
+      mergeItemsWithExiting(data, exitingGuestsRef.current, prev)
+    );
 
+    return data;
   } catch (error) {
     console.error("Error fetching guests:", error);
     setGuests([]);
+    return [];
   } finally {
+    hasLoadedGuestsRef.current = true;
     setLoading(false);
   }
 }, [event_id]);
@@ -58,7 +137,9 @@ export const GuestsProvider = ({ children }) => {
   const getMainGuests = useCallback(async () => {
     if (!event_id) return;
 
-    setLoading(true);
+    if (!hasLoadedGuestsRef.current) {
+      setLoading(true);
+    }
     try {
       const { data, error } = await supabase
         .from("guests")
@@ -86,7 +167,8 @@ export const GuestsProvider = ({ children }) => {
 
       if (error) throw error;
 
-      setGuests((prev) => [...prev, data[0]]);
+      setGuests((prev) => [...(prev || []), data[0]]);
+      markGuestsEntering([data[0].id]);
 
       return data;
     } catch (error) {
@@ -98,6 +180,7 @@ export const GuestsProvider = ({ children }) => {
   const importGuestsFromCSV = async (guests) => {
     try {
       setLoading(true)
+      const previousIds = new Set((guestsRef.current || []).map((guest) => guest.id));
 
       const { data, error } = await supabase.functions.invoke("import-guests", {
         body: {
@@ -108,7 +191,11 @@ export const GuestsProvider = ({ children }) => {
 
       if (error) throw error
       
-      await getGuests() 
+      const fetchedGuests = await getGuests()
+      const importedIds = (fetchedGuests || [])
+        .map((guest) => guest.id)
+        .filter((id) => !previousIds.has(id));
+      markGuestsEntering(importedIds.slice(0, 8));
 
       return data
     } catch (error) {
@@ -204,7 +291,7 @@ export const GuestsProvider = ({ children }) => {
         return false;
       }
 
-      setGuests((prev) => prev.filter((g) => g.id !== id));
+      holdGuestsForExit([id]);
     } catch (error) {
       console.error("Error deleting guest:", error);
       throw error;
@@ -219,7 +306,7 @@ export const GuestsProvider = ({ children }) => {
 
   if (error) throw error;
 
-  setGuests((prev) => prev.filter((g) => !ids.includes(g.id)));
+  holdGuestsForExit(ids);
 };
 
   const createGroup = async (event_id) => {
@@ -292,6 +379,10 @@ export const GuestsProvider = ({ children }) => {
     <GuestsContext.Provider
       value={{
         guests,
+        enteringGuestIds,
+        exitingGuestIds,
+        clearEnteringGuestIds,
+        playGuestsExit,
         getGuests,
         addGuest,
         importGuestsFromCSV,

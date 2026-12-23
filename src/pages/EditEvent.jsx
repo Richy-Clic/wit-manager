@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import dayjs from "dayjs";
 import PlacesAutocompleteInput from "../components/PlacesAutocompleteInput.jsx";
 import PageTitle from "../components/PageTitle.jsx";
+import LoadingButton from "../components/LoadingButton.jsx";
 
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 
@@ -17,6 +18,7 @@ export default function EditEvent() {
   const { events, updateEvent, loadingTemplates, templates, loadingEvents } = useEvents();
 
   const [initialData, setInitialData] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   const [eventData, setEventData] = useState({
     type_event: "",
@@ -75,9 +77,11 @@ export default function EditEvent() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    try {
-      if (!hasChanges) return;
+    if (saving || !hasChanges) return;
 
+    setSaving(true);
+
+    try {
       await updateEvent(event_id, eventData);
 
       navigate(`/events`, {
@@ -88,6 +92,8 @@ export default function EditEvent() {
       });
     } catch (error) {
       toast.error("Error al actualizar el evento: " + error.message);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -406,10 +412,12 @@ export default function EditEvent() {
             >
               Cancelar
             </Button>
-            <Button
+            <LoadingButton
               type="submit"
               variant="contained"
-              size="small" // Botón estilizado y compacto
+              size="small"
+              loading={saving}
+              loadingText="Actualizando..."
               disabled={!hasChanges}
               sx={{
                 borderRadius: "28px",
@@ -419,7 +427,7 @@ export default function EditEvent() {
               }}
             >
               Actualizar Evento
-            </Button>
+            </LoadingButton>
           </Box>
         </Paper>
       </Box>

@@ -1,5 +1,6 @@
 import PropTypes from "prop-types";
 import { Box, Typography, Button, useMediaQuery } from "@mui/material";
+import LoadingButton from "./LoadingButton.jsx";
 import { useTheme } from "@mui/material/styles";
 import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
@@ -33,11 +34,13 @@ export const DeleteTableSection = ({
       </Typography>
 
       <Box display="flex" alignItems="center" gap={1}>
-        <Button
+        <LoadingButton
           variant="contained"
           color="success"
           onClick={onSendWhatsApp}
-          disabled={sending || selected.length === 0}
+          loading={sending}
+          loadingText="Enviando..."
+          disabled={selected.length === 0}
           startIcon={<WhatsAppIcon />}
           aria-label="Enviar WhatsApp"
           sx={{
@@ -48,8 +51,8 @@ export const DeleteTableSection = ({
             },
           }}
         >
-          {!isMobile && (sending ? "Enviando..." : "Enviar WhatsApp")}
-        </Button>
+          {!isMobile && "Enviar WhatsApp"}
+        </LoadingButton>
 
         <Button
           variant="outlined"
