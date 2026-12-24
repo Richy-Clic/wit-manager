@@ -35,7 +35,8 @@ Sentry.init({
     "localhost",
     /^https:\/\/.*\.supabase\.co/,
   ],
-  replaysSessionSampleRate: isProd ? 0.1 : 1.0,
+  // Keep a rolling buffer locally, and upload the replay only when an error is captured.
+  replaysSessionSampleRate: 0,
   replaysOnErrorSampleRate: 1.0,
   dataCollection: {
     userInfo: false,
