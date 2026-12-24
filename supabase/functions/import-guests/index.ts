@@ -1,17 +1,19 @@
 import { serve } from "https://deno.land/std/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js"
+import { withSentry } from "../_shared/sentry.ts"
+import { logger } from "../_shared/logger.ts"
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, sentry-trace, baggage",
 }
 
-serve(async (req) => {
-console.log("METHOD:", req.method)
+serve(async (req) => withSentry(async () => {
+  logger.debug("import-guests request", { method: req.method })
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders })
   }
-  
+
   const { guests, event_id } = await req.json()
 
   const supabase = createClient(
@@ -24,7 +26,10 @@ console.log("METHOD:", req.method)
   await insertGroups(supabase, groupMap, event_id)
 
   const guestsFormatted = getGuestsFormatted(guests, event_id, groupMap);
-  console.log("guestsFormatted", guestsFormatted)
+  logger.info("Importing guests", {
+    event_id,
+    guest_count: guestsFormatted.length,
+  })
 
   const { error } = await supabase
     .from("guests")
@@ -32,6 +37,11 @@ console.log("METHOD:", req.method)
     .select()
 
   if (error) {
+    logger.error("Failed to import guests", {
+      event_id,
+      error_message: error.message,
+      error_code: error.code,
+    })
     return new Response(
       JSON.stringify({ error: error.message }),
       {
@@ -47,7 +57,7 @@ console.log("METHOD:", req.method)
       headers: { ...corsHeaders, "Content-Type": "application/json" }
     }
   )
-})
+}))
 
 function getGroupMap(guests) {
 

@@ -19,6 +19,7 @@ import { toast } from "sonner";
 
 import supabase from "../lib/supabaseClient";
 import LoadingButton from "../components/LoadingButton.jsx";
+import { logger } from "../lib/logger.js";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -74,7 +75,7 @@ export default function Login() {
 
       navigate("/events", { replace: true });
     } catch (err) {
-      console.error(err);
+      logger.error("Error al iniciar sesión", err);
       toast.error("Ocurrió un error al iniciar sesión.");
     } finally {
       setLoading(false);

@@ -4,6 +4,7 @@ import { Link, useParams, useNavigate } from "react-router-dom";
 import { useGuests } from "../hooks/useGuests.js";
 import { toast, Toaster } from "sonner";
 import { StyleSonnar } from "../styles/index.js";
+import { logger } from "../lib/logger.js";
 
 import PageTitle from "../components/PageTitle.jsx";
 import LoadingButton from "../components/LoadingButton.jsx";
@@ -108,7 +109,7 @@ export default function EditGuest() {
         }
       });
     } catch (error) {
-      console.log("Ocurrió un error al editar", error);
+      logger.error("Ocurrió un error al editar el invitado", error);
     } finally {
       setSaving(false);
     }

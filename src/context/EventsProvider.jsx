@@ -7,6 +7,7 @@ import { getCurrentUser } from "../services/getCurrentUser";
 import { AuthContext } from "./AuthProvider";
 import { LIST_MOTION_MS } from "../utils/actionTiming.js";
 import { mergeItemsWithExiting } from "../utils/listMotion.js";
+import { logger } from "../lib/logger.js";
 
 export const EventsContext = createContext();
 
@@ -109,7 +110,7 @@ export const EventsProvider = ({ children }) => {
         mergeItemsWithExiting(data, exitingEventsRef.current, prev)
       );
     } catch (err) {
-      console.error("Error fetching events:", err.message);
+      logger.error("Error fetching events:", err);
       setEvents([]);
     } finally {
       setLoadingEvents(false);
@@ -134,7 +135,7 @@ export const EventsProvider = ({ children }) => {
 
       return data;
     } catch (error) {
-      console.error("Error creating event: ", error.message);
+      logger.error("Error creating event:", error);
       throw error
     } finally {
       setLoadingEvents(false);
@@ -157,7 +158,7 @@ export const EventsProvider = ({ children }) => {
       );
       return data[0];
     } catch (err) {
-      console.error("Error updating event: ", err.message);
+      logger.error("Error updating event:", err);
       throw new Error("Error updating event: ", err.message);
     } finally {
       setLoadingEvents(false);
@@ -177,7 +178,7 @@ export const EventsProvider = ({ children }) => {
       holdEventsForExit([id]);
       return true;
     } catch (err) {
-      console.error("Error deleting event:", err.message);
+      logger.error("Error deleting event:", err);
       return false;
     } finally {
       setLoadingEvents(false);
@@ -197,7 +198,7 @@ export const EventsProvider = ({ children }) => {
       if (error) throw error;
       setTemplates(data);
     } catch (err) {
-      console.error("Error fetching templates:", err.message);
+      logger.error("Error fetching templates:", err);
       setTemplates([]);
     } finally {
       setLoadingTemplates(false);
@@ -219,7 +220,7 @@ export const EventsProvider = ({ children }) => {
 
       setImages(data);
     } catch (err) {
-      console.error("Error fetching images:", err.message);
+      logger.error("Error fetching images:", err);
       setImages([]);
     } finally {
       setLoadingImages(false);
@@ -253,7 +254,7 @@ export const EventsProvider = ({ children }) => {
           eventId,
           type: "gallery"
         });
-        console.log("file uploaded");
+        logger.debug("Event gallery file uploaded", { event_id: eventId });
       }
 
       await getImages(eventId);
@@ -278,7 +279,7 @@ export const EventsProvider = ({ children }) => {
         throw error;
       }
     } catch (error) {
-      console.error("Storage delete error:", error);
+      logger.error("Storage delete error:", error);
     } finally {
       setLoadingImages(false);
     }
@@ -297,7 +298,7 @@ export const EventsProvider = ({ children }) => {
         throw error;
       }
     } catch (error) {
-      console.error("Storage delete error:", error);
+      logger.error("Database image delete error:", error);
     } finally {
       setLoadingImages(false);
     }
@@ -334,7 +335,9 @@ export const EventsProvider = ({ children }) => {
           filter: `user_id=eq.${user.id}`,
         },
         (payload) => {
-          console.log("Cambio en Events:", payload);
+          logger.debug("Realtime events change", {
+            event_type: payload.eventType,
+          });
           getEvents();
         }
       )

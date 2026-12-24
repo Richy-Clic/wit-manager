@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Avatar, Box, Typography, CircularProgress, Paper, Container, Grid } from "@mui/material";
 import { getCurrentUser } from "../services/getCurrentUser";
+import { logger } from "../lib/logger.js";
 
 export default function Profile() {
     const [user, setUser] = useState(null);
@@ -13,7 +14,7 @@ export default function Profile() {
                 const currentUser = await getCurrentUser();
                 setUser(currentUser);
             } catch (error) {
-                console.error("Error fetching user:", error.message);
+                logger.error("Error fetching user:", error);
                 setUser(null);
             } finally {
                 setLoading(false);

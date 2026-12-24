@@ -1,4 +1,5 @@
 import supabase from "../lib/supabaseClient";
+import { logger } from "../lib/logger.js";
 
 export const uploadEventImage = async ({
   file,
@@ -88,7 +89,7 @@ export const uploadEventImage = async ({
     return publicUrl;
 
   } catch (error) {
-    console.error("🔴 uploadEventImage:", error);
+    logger.error("uploadEventImage failed:", error);
 
     // 🔥 rollback storage si falla DB
     await supabase.storage.from("events").remove([path]);

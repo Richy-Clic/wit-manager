@@ -1,6 +1,6 @@
+import { logger } from "./logger.ts";
+
 export const parseMxPhone = (phone, isSandbox) => {
-    console.log(phone, isSandbox);
-    
   if (!phone) return null;
 
   // 1. limpiar todo lo que no sea número
@@ -22,7 +22,7 @@ export const parseMxPhone = (phone, isSandbox) => {
     /^[0-9]+$/.test(cleaned);
 
   if (!isValidMx) {
-    console.warn("❌ Número inválido (estructura):", phone);
+    logger.warn("Invalid MX phone structure");
     return null;
   }
 
@@ -35,7 +35,7 @@ export const parseMxPhone = (phone, isSandbox) => {
   ];
 
   if (!validLadas.some((l) => cleaned.slice(2).startsWith(l))) {
-    console.warn("⚠️ LADA sospechosa:", phone);
+    logger.warn("Suspicious MX area code");
     // no lo bloqueamos, solo warning
   }
 

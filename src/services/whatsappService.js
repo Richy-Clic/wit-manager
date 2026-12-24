@@ -1,6 +1,7 @@
 
 import supabase from "../lib/supabaseClient";
 import parseMxPhone from "../utils/parserMxPhone";
+import { logger } from "../lib/logger.js";
 
 export async function sendWhatsAppInvite({
   guest,
@@ -48,7 +49,7 @@ export async function sendWhatsAppInvite({
   );
 
   if (error) {
-    console.error("Error invoking send-whatsapp:", error);
+    logger.error("Error invoking send-whatsapp:", error);
 
     let details = null;
 

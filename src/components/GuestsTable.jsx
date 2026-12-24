@@ -21,6 +21,7 @@ import { toast } from "sonner";
 
 import { sendWhatsAppInvite } from "../services/whatsappService.js";
 import { getCurrentUser } from "../services/getCurrentUser.js";
+import { logger } from "../lib/logger.js";
 
 import DeleteGuestConfirm from "./modales/DeleteGuestConfirm.jsx";
 import {
@@ -106,10 +107,7 @@ const GuestsTable = ({
 
         setTemplateName(generatedTemplate);
       } catch (error) {
-        console.error(
-          "Error obteniendo plantilla de WhatsApp:",
-          error
-        );
+        logger.error("Error obteniendo plantilla de WhatsApp:", error);
 
         setTemplateName("");
       }
@@ -160,10 +158,10 @@ const GuestsTable = ({
         `Invitación enviada a ${guest.name}`
       );
     } catch (error) {
-      console.error(
-        `Error enviando invitación a ${guest.name}:`,
-        error
-      );
+      logger.error("Error enviando invitación de WhatsApp", {
+        error,
+        guest_id: guest.id,
+      });
 
       const messages = {
         NO_PHONE:
@@ -314,20 +312,14 @@ const GuestsTable = ({
           `${failedResults.length} invitaciones no pudieron enviarse. Puedes intentarlo nuevamente.`
         );
 
-        console.error(
-          "Invitaciones fallidas:",
-          failedResults.map(({ guest, error }) => ({
-            guest: guest.name,
-            guestId: guest.id,
-            error: error?.message || error,
-          }))
-        );
+        logger.error("Invitaciones de WhatsApp fallidas", {
+          failed_count: failedResults.length,
+          guest_ids: failedResults.map(({ guest }) => guest.id),
+          errors: failedResults.map(({ error }) => error?.message || String(error)),
+        });
       }
     } catch (error) {
-      console.error(
-        "Error durante el envío masivo:",
-        error
-      );
+      logger.error("Error durante el envío masivo:", error);
 
       toast.error(
         "Ocurrió un error durante el envío masivo"

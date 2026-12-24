@@ -7,6 +7,7 @@ import LoadingButton from "./LoadingButton.jsx";
 import CameraAltOutlinedIcon from "@mui/icons-material/CameraAltOutlined";
 import VideocamOffOutlinedIcon from "@mui/icons-material/VideocamOffOutlined";
 import QrCode2RoundedIcon from "@mui/icons-material/QrCode2Rounded";
+import { logger } from "../lib/logger.js";
 
 const SCANNER_ID = "wit-checkin-qr-reader";
 
@@ -42,7 +43,7 @@ const QrScanner = ({ active, onScan }) => {
       }
       await scanner.clear();
     } catch (err) {
-      console.error("Error al detener el escáner:", err);
+      logger.error("Error al detener el escáner:", err);
     } finally {
       setStopping(false);
       setRunning(false);
@@ -88,7 +89,7 @@ const QrScanner = ({ active, onScan }) => {
 
         if (!cancelled) setRunning(true);
       } catch (err) {
-        console.error("Error al iniciar la cámara:", err);
+        logger.error("Error al iniciar la cámara:", err);
         scannerRef.current = null;
         if (!cancelled) {
           setError(

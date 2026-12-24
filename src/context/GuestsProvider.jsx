@@ -5,6 +5,7 @@ import supabase from "../lib/supabaseClient";
 import PropTypes from "prop-types";
 import { LIST_MOTION_MS } from "../utils/actionTiming.js";
 import { mergeItemsWithExiting } from "../utils/listMotion.js";
+import { logger } from "../lib/logger.js";
 
 export const GuestsContext = createContext();
 
@@ -125,7 +126,7 @@ export const GuestsProvider = ({ children }) => {
 
     return data;
   } catch (error) {
-    console.error("Error fetching guests:", error);
+    logger.error("Error fetching guests:", error);
     setGuests([]);
     return [];
   } finally {
@@ -151,7 +152,7 @@ export const GuestsProvider = ({ children }) => {
 
       setMainGuests(data);
     } catch (error) {
-      console.error("Error fetching main guests:", error);
+      logger.error("Error fetching main guests:", error);
       setMainGuests([]);
     } finally {
       setLoading(false);
@@ -172,7 +173,7 @@ export const GuestsProvider = ({ children }) => {
 
       return data;
     } catch (error) {
-      console.error("Error adding guest:", error);
+      logger.error("Error adding guest:", error);
       throw error;
     }
   }
@@ -199,7 +200,7 @@ export const GuestsProvider = ({ children }) => {
 
       return data
     } catch (error) {
-      console.error("Error importing guests from CSV:", error)
+      logger.error("Error importing guests from CSV:", error);
       throw error
     } finally {
       setLoading(false)
@@ -235,7 +236,7 @@ export const GuestsProvider = ({ children }) => {
       setGuests((prev) => prev.map((g) => (g.id === id ? data[0] : g)));
       return data[0];
     } catch (error) {
-      console.error("Error updating guest:", error);
+      logger.error("Error updating guest:", error);
       throw error;
     }
   };
@@ -257,7 +258,7 @@ export const GuestsProvider = ({ children }) => {
 
     return data[0];
   } catch (error) {
-    console.error("Error updating guest:", error);
+    logger.error("Error updating guest attendance:", error);
     throw error;
   }
 };
@@ -287,13 +288,15 @@ export const GuestsProvider = ({ children }) => {
       if (error) throw error;
 
       if (data.length === 0) {
-        console.warn("No se borró ningun Invitado. Revisa tus policies o el id.");
+        logger.warn("No guest was deleted. Check policies or the guest id.", {
+          guest_id: id,
+        });
         return false;
       }
 
       holdGuestsForExit([id]);
     } catch (error) {
-      console.error("Error deleting guest:", error);
+      logger.error("Error deleting guest:", error);
       throw error;
     }
   };
@@ -322,7 +325,7 @@ export const GuestsProvider = ({ children }) => {
       getMainGuests(); // refrescar main guests para que el cambio se refleje en la UI
       return data;
     } catch (error) {
-      console.error("Error creating group for guest:", error);
+      logger.error("Error creating group for guest:", error);
       throw error;
     }
   }
@@ -340,7 +343,7 @@ export const GuestsProvider = ({ children }) => {
       getMainGuests(); // refrescar main guests para que el cambio se refleje en la UI
       return data;
     } catch (error) {
-      console.error("Error deleting group:", error);
+      logger.error("Error deleting group:", error);
       throw error;
     }
   }
@@ -363,7 +366,10 @@ export const GuestsProvider = ({ children }) => {
           filter: `event_id=eq.${event_id}`,
         },
         (payload) => {
-          console.log("Cambio en guests:", payload);
+          logger.debug("Realtime guests change", {
+            event_type: payload.eventType,
+            event_id,
+          });
           getGuests(); // Refresh the list on any change
           getMainGuests();
         }

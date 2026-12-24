@@ -18,6 +18,7 @@ import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
 
 import LinearProgress from "../components/LinearProgress.jsx";
 import PageTitle from "../components/PageTitle.jsx";
+import { logger } from "../lib/logger.js";
 import LoadingButton from "../components/LoadingButton.jsx";
 import { withMinimumDuration } from "../utils/actionTiming.js";
 
@@ -68,7 +69,7 @@ const AddGuestsList = () => {
       });
 
     } catch (error) {
-      console.error("Error al cargar archivo:", error);
+      logger.error("Error al cargar archivo:", error);
       toast.error("Error al procesar el archivo");
     } finally {
       setImporting(false);

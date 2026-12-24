@@ -1,4 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
+import { withSentry } from "../_shared/sentry.ts"
+import { logger } from "../_shared/logger.ts"
 
 const WHATSAPP_TOKEN = Deno.env.get("WHATSAPP_TOKEN")
 const PHONE_NUMBER_ID = Deno.env.get("WHATSAPP_PHONE_ID")
@@ -7,12 +9,13 @@ const USE_TEMPLATE = true
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, sentry-trace, baggage",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 }
 
-Deno.serve(async (req) => {
+Deno.serve(async (req) => withSentry(async () => {
   if (!WHATSAPP_TOKEN || !PHONE_NUMBER_ID) {
+    logger.error("WhatsApp configuration missing")
     return new Response(
       JSON.stringify({ error: "WhatsApp configuration missing" }),
       {
@@ -127,6 +130,11 @@ Deno.serve(async (req) => {
 
     // ❌ Error de Meta
     if (!response.ok) {
+      logger.error("WhatsApp API request failed", {
+        status: response.status,
+        error_message: data?.error?.message,
+        error_code: data?.error?.code,
+      })
       return new Response(JSON.stringify(data), {
         status: response.status,
         headers: {
@@ -146,6 +154,9 @@ Deno.serve(async (req) => {
     })
 
   } catch (error) {
+    logger.error("send-whatsapp unexpected error", {
+      error_message: error.message || "Unexpected error",
+    })
     return new Response(
       JSON.stringify({
         error: error.message || "Unexpected error",
@@ -159,4 +170,4 @@ Deno.serve(async (req) => {
       }
     )
   }
-})
+}))

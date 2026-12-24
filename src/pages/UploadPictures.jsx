@@ -10,6 +10,7 @@ import ImageUploadSkeleton from "../components/skeletons/ImageUploadSkeleton.jsx
 
 import ImageUploader from "../components/ImageUploader";
 import getStoragePathFromUrl from "../utils/getStoragePathFromUrl.js";
+import { logger } from "../lib/logger.js";
 
 export default function UploadPictures() {
   const { event_id } = useParams();
@@ -76,7 +77,7 @@ export default function UploadPictures() {
       setDeletedImages([]);
 
     } catch (error) {
-      console.error(error);
+      logger.error("Error updating event pictures:", error);
       toast.error("Error: " + error.message);
     } finally {
       setSaving(false);

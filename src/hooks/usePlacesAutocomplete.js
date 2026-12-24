@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { logger } from "../lib/logger.js";
 
 export const usePlacesAutocomplete = (input, enabled) => {
   const [results, setResults] = useState([]);
@@ -41,7 +42,7 @@ export const usePlacesAutocomplete = (input, enabled) => {
         setResults(places);
       } catch (err) {
         if (err.name !== "AbortError") {
-          console.error("Places error:", err);
+          logger.error("Places error:", err);
         }
       }
     };

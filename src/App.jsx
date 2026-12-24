@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import * as Sentry from "@sentry/react";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 
@@ -13,6 +14,7 @@ import { GuestsProvider } from "./context/GuestsProvider.jsx";
 // Layout & Guards
 import PrivateRoute from "./components/Privaterouter.jsx";
 import MainLayout from "./layouts/MainLayout";
+import SentryRouteTracker from "./components/SentryRouteTracker.jsx";
 
 // Pages
 import Login from "./pages/Login.jsx";
@@ -30,11 +32,13 @@ import NotFound from "./pages/NotFound.jsx";
 import Templates from "./pages/Templates.jsx";
 import Help from "./pages/Help.jsx";
 
+const SentryRoutes = Sentry.wrapReactRouterRouting(Routes);
+
 // 👇 Sub-rutas de events
 function GuestRoutes() {
   return (
     <GuestsProvider>
-      <Routes>
+      <SentryRoutes>
         <Route index element={<EditEvent />} />
         <Route path="guests" element={<Guests />} />
         <Route path="checkin" element={<CheckIn />} />
@@ -42,7 +46,7 @@ function GuestRoutes() {
         <Route path="guest/:guest_id" element={<EditGuest />} />
         <Route path="addguestslist" element={<AddGuestsList />} />
         <Route path="pictures" element={<UploadPictures />} />
-      </Routes>
+      </SentryRoutes>
     </GuestsProvider>
   );
 }
@@ -59,6 +63,8 @@ function App() {
             }}
           >
 
+            <SentryRouteTracker />
+
             {/* 🔔 Toasts */}
             <Toaster
               richColors
@@ -68,7 +74,7 @@ function App() {
               }}
             />
 
-            <Routes>
+            <SentryRoutes>
 
               {/* 🌐 PUBLIC */}
               <Route path="/" element={<Login />} />
@@ -92,7 +98,7 @@ function App() {
               {/* ❌ NOT FOUND */}
               <Route path="*" element={<NotFound />} />
 
-            </Routes>
+            </SentryRoutes>
 
           </BrowserRouter>
         </EventsProvider>

@@ -28,7 +28,6 @@ const GuestRow = ({
   delay,
 }) => {
   const attendance = getStringAttendance(g);
-  console.log(g)
   const actions = getGuestActions({
     guest: g,
     eventId,

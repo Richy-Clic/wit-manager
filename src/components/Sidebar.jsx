@@ -8,6 +8,7 @@ import {
 
 import supabase from "../lib/supabaseClient";
 import { ThemeContext } from "../context/ThemeContext";
+import { logger } from "../lib/logger.js";
 
 import {
   Box,
@@ -101,7 +102,7 @@ function Sidebar() {
       const { error } = await supabase.auth.signOut();
 
       if (error) {
-        console.error("Error al cerrar sesión:", error);
+        logger.error("Error al cerrar sesión:", error);
         return;
       }
 

@@ -27,6 +27,7 @@ import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import UndoRoundedIcon from "@mui/icons-material/UndoRounded";
 
 import { toast } from "sonner";
+import { logger } from "../lib/logger.js";
 
 import PageTitle from "../components/PageTitle.jsx";
 import LoadingButton from "../components/LoadingButton.jsx";
@@ -158,7 +159,7 @@ const CheckIn = () => {
         toast.success(`${guest.name} ingresó al evento`);
       } catch (error) {
         toast.error(`No se pudo registrar a ${guest.name}`);
-        console.error(error);
+        logger.error("Check-in failed", error);
       } finally {
         setBusyId(null);
       }
@@ -179,7 +180,7 @@ const CheckIn = () => {
       toast.success(`Se anuló el ingreso de ${guest.name}`);
     } catch (error) {
       toast.error("No se pudo anular el check-in");
-      console.error(error);
+      logger.error("Undo check-in failed", error);
     } finally {
       setBusyId(null);
     }

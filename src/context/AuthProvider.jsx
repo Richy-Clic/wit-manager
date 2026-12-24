@@ -1,5 +1,6 @@
 // src/context/AuthProvider.jsx
 import { createContext, useEffect, useState } from "react";
+import * as Sentry from "@sentry/react";
 import supabase from "../lib/supabaseClient";
 import PropTypes from "prop-types";
 
@@ -13,7 +14,9 @@ export const AuthProvider = ({ children }) => {
     // Revisar si hay sesión activa
     const getSession = async () => {
       const { data } = await supabase.auth.getSession();
-      setUser(data.session?.user ?? null);
+      const nextUser = data.session?.user ?? null;
+      setUser(nextUser);
+      Sentry.setUser(nextUser ? { id: nextUser.id } : null);
       setLoading(false);
     };
     getSession();
@@ -21,7 +24,9 @@ export const AuthProvider = ({ children }) => {
     // Escuchar cambios de sesión
     const { data: listener } = supabase.auth.onAuthStateChange(
       (_event, session) => {
-        setUser(session?.user ?? null);
+        const nextUser = session?.user ?? null;
+        setUser(nextUser);
+        Sentry.setUser(nextUser ? { id: nextUser.id } : null);
       }
     );
 
