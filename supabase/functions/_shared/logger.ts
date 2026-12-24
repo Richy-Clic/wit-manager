@@ -11,24 +11,24 @@ function write(
 
   if (level === "error") {
     console.error(payload);
-    Sentry.logger.error(message, context);
+    Sentry.logger?.error(message, context);
     return;
   }
 
   if (level === "warn") {
     console.warn(payload);
-    Sentry.logger.warn(message, context);
+    Sentry.logger?.warn(message, context);
     return;
   }
 
   console.log(payload);
 
   if (level === "info") {
-    Sentry.logger.info(message, context);
+    Sentry.logger?.info(message, context);
     return;
   }
 
-  Sentry.logger.debug(message, context);
+  Sentry.logger?.debug(message, context);
 }
 
 export const logger = {
@@ -43,9 +43,13 @@ export const logger = {
   },
   error(message: string, context?: LogContext) {
     write("error", message, context);
-    Sentry.captureMessage(message, {
-      level: "error",
-      extra: context,
-    });
+    try {
+      Sentry.captureMessage(message, {
+        level: "error",
+        extra: context,
+      });
+    } catch {
+      // Monitoring must never take down the request.
+    }
   },
 };

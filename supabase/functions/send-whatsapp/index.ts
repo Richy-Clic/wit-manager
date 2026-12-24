@@ -14,6 +14,11 @@ const corsHeaders = {
 }
 
 Deno.serve(async (req) => withSentry(async () => {
+  // Preflight must succeed even if WhatsApp secrets are missing.
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders })
+  }
+
   if (!WHATSAPP_TOKEN || !PHONE_NUMBER_ID) {
     logger.error("WhatsApp configuration missing")
     return new Response(
@@ -26,11 +31,6 @@ Deno.serve(async (req) => withSentry(async () => {
         },
       }
     )
-  }
-
-  // ✅ Preflight (CORS)
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders })
   }
 
   try {
